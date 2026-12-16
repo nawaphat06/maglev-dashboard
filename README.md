@@ -1,2 +1,2 @@
 # maglev-dashboard
-mini_project_embebedAndautomation
+หน้า dashboard
