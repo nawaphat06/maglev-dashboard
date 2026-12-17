@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ESP32 Magnetic Levitation — PID & MQTT Dashboard (CLO 4)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M20 18v16a12 12 0 0 0 24 0V18h-7v16a5 5 0 0 1-10 0V18z' fill='%23fff'/%3E%3Crect x='20' y='14' width='7' height='5' fill='%23ef4444'/%3E%3Crect x='37' y='14' width='7' height='5' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
@@ -240,9 +241,9 @@
       border-radius: 999px;
       font-size: 0.7rem;
       font-weight: 600;
-      color: var(--warning);
-      background: rgba(217, 119, 6, 0.12);
-      border: 1px solid rgba(217, 119, 6, 0.32);
+      color: var(--success);
+      background: rgba(22, 163, 74, 0.12);
+      border: 1px solid rgba(22, 163, 74, 0.32);
     }
 
     .unit-toggle {
@@ -584,7 +585,7 @@
         </svg>
         <div id="valStrength" class="kpi-value">&gt; 30 mm</div>
         <div id="subStrength" class="kpi-sub">SP: 15.0 mm &middot; Str: --</div>
-        <span class="approx-badge">Approx &middot; รอ Calibrate จริง</span>
+        <span class="approx-badge">Calibrated &middot; 5–30 mm (49E)</span>
       </div>
 
       <!-- Card 2: 49E Hall Voltage -->
@@ -606,7 +607,7 @@
           <path id="gPwm" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
         </svg>
         <div id="valPwm" class="kpi-value">0.0%</div>
-        <div class="kpi-sub">GPIO 25 &middot; 20 kHz / 10-bit IRLZ44N</div>
+        <div class="kpi-sub">GPIO 23 &middot; 20 kHz / 10-bit IRLZ44N</div>
       </div>
     </section>
 
@@ -781,22 +782,22 @@
     (() => {
       // =====================================================================
       // Calibration Table: Hall Strength (ADC counts) -> Levitation Gap (mm)
-      // แก้ไขตัวเลข str / gap_mm ด้านล่างหลังวัดเทียบด้วยเวอร์เนียร์กับบอร์ดจริงได้ทันที
+      // ค่าที่วัดจริงด้านบวกจากเซนเซอร์ 49E บนบอร์ดฮาร์ดแวร์จริง
       // (เรียงจาก str มาก -> น้อย คือ ใกล้ขดลวด -> ไกลขดลวด)
       // =====================================================================
       const CALIBRATION_TABLE = [
-        { str: 1200, gap_mm: 5.0 },
-        { str: 800,  gap_mm: 10.0 },
-        { str: 450,  gap_mm: 15.0 },
-        { str: 250,  gap_mm: 20.0 },
-        { str: 130,  gap_mm: 25.0 },
-        { str: 70,   gap_mm: 30.0 }
+        { str: 1100, gap_mm: 5.0 },
+        { str: 900,  gap_mm: 10.0 },
+        { str: 480,  gap_mm: 15.0 },
+        { str: 225,  gap_mm: 20.0 },
+        { str: 95,   gap_mm: 25.0 },
+        { str: 50,   gap_mm: 30.0 }
       ];
 
       /**
        * Piecewise Linear Interpolation: Strength (ADC) -> Levitation Gap (mm)
-       * - str > 1200 : clamp ที่ 5.0 mm (แม่เหล็กใกล้/ติดขดลวด)
-       * - str < 70   : คืนค่า null (ไม่มีแม่เหล็กในระยะ / "> 30 mm")
+       * - str > 1100 : clamp ที่ 5.0 mm (แม่เหล็กใกล้/ติดขดลวด)
+       * - str < 50   : คืนค่า null (ไม่มีแม่เหล็กในระยะ / "> 30 mm")
        */
       function strengthToGapMm(str) {
         if (typeof str !== 'number' || Number.isNaN(str)) return null;
@@ -968,7 +969,7 @@
             }
           ]
         },
-        options: buildChartOptions(0, 35, 'Gap (mm)')
+        options: buildChartOptions(0, 30, 'Gap (mm)')
       });
 
       function setChartUnit(unit) {
@@ -986,7 +987,7 @@
           chartStrength.data.datasets[1].label = 'Actual Gap (mm)';
           chartStrength.data.datasets[1].data  = dataActualGap;
           chartStrength.options.scales.y.min   = 0;
-          chartStrength.options.scales.y.max   = 35;
+          chartStrength.options.scales.y.max   = 30;
           chartStrength.options.scales.y.title.text = 'Gap (mm)';
         } else {
           btnAdc.classList.add('active');
@@ -996,8 +997,8 @@
           chartStrength.data.datasets[0].data  = dataSp;
           chartStrength.data.datasets[1].label = 'Strength (ADC)';
           chartStrength.data.datasets[1].data  = dataStr;
-          chartStrength.options.scales.y.min   = -100;
-          chartStrength.options.scales.y.max   = 1300;
+          chartStrength.options.scales.y.min   = -200;
+          chartStrength.options.scales.y.max   = 1250;
           chartStrength.options.scales.y.title.text = 'ADC Counts';
         }
         chartStrength.update('none');
@@ -1102,7 +1103,7 @@
 
           labels.push(tShort);
           dataSp.push(sp);
-          dataStr.push(Math.max(-100, Math.min(1300, str)));
+          dataStr.push(Math.max(-200, Math.min(1250, str)));
           dataSpGap.push(spGapMm !== null ? Number(spGapMm.toFixed(2)) : null);
           dataActualGap.push(gapMm !== null ? Number(gapMm.toFixed(2)) : null);
           dataPwm.push(pwm);
@@ -1136,11 +1137,11 @@
           const spGapText = spGapMm !== null ? `${spGapMm.toFixed(1)} mm` : '> 30 mm';
           if (gapMm !== null) {
             dom.valStrength.textContent = `${gapMm.toFixed(1)} mm`;
-            const gapColor = str > 1200 ? 'var(--danger)' : (str >= 130 ? 'var(--success)' : 'var(--warning)');
-            setGauge(dom.gStrength, gapMm, 0, 35, gapColor);
+            const gapColor = str >= 1100 ? 'var(--danger)' : (str >= 95 ? 'var(--success)' : 'var(--warning)');
+            setGauge(dom.gStrength, gapMm, 0, 30, gapColor);
           } else {
             dom.valStrength.textContent = '> 30 mm';
-            setGauge(dom.gStrength, 35, 0, 35, 'var(--idle)');
+            setGauge(dom.gStrength, 30, 0, 30, 'var(--idle)');
           }
           dom.subStrength.textContent = `SP: ${spGapText} · Str: ${str.toFixed(0)}`;
 
