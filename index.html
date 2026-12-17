@@ -25,7 +25,7 @@
       margin: 0; background: var(--bg); color: var(--text); line-height: 1.45;
       font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Noto Sans Thai", sans-serif;
     }
-    .wrap { max-width: 1180px; margin: 0 auto; padding: 14px 16px 26px; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 14px 16px 46px; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
 
@@ -103,29 +103,69 @@
     .btn-estop { padding: 11px 10px; font-size: 0.88rem; font-weight: 800; }
     .btn-reset { padding: 11px 10px; font-size: 0.84rem; font-weight: 700; }
 
+    /* Suspicious Corner Trigger (0% GPU idle; glitch activates only on hover) */
+    .secret-trigger {
+      position: fixed; right: 12px; bottom: 10px; z-index: 40;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 9px; border-radius: 6px; cursor: pointer;
+      background: var(--surface); border: 1px dashed var(--border); color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em;
+      opacity: 0.36; transition: opacity 0.18s ease, border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+    }
+    .secret-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: #dc2626; flex-shrink: 0;
+    }
+    .secret-hover { display: none; }
+    .secret-trigger:hover {
+      opacity: 1; background: #1a0608; border-style: solid; border-color: #ef4444; color: #fca5a5;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+      animation: secretGlitch 0.28s steps(2, end) infinite;
+    }
+    .secret-trigger:hover .secret-idle  { display: none; }
+    .secret-trigger:hover .secret-hover { display: inline; text-shadow: 1px 0 #06b6d4, -1px 0 #ef4444; }
+    .secret-trigger:hover .secret-dot   { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+    @keyframes secretGlitch {
+      0%   { transform: translate(0, 0); }
+      25%  { transform: translate(-1px, 0.5px); }
+      50%  { transform: translate(1px, -0.5px); }
+      75%  { transform: translate(-0.5px, -0.5px); }
+      100% { transform: translate(0, 0); }
+    }
+
     /* DOOM Easter Egg Modal (0% CPU when hidden) */
     .doom-overlay {
       position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center;
-      background: rgba(2, 6, 23, 0.86); padding: 14px;
+      background: rgba(3, 4, 10, 0.92); padding: 14px;
     }
     .doom-overlay.open { display: flex; }
     .doom-win {
-      width: min(760px, 100%); background: #111318; color: #f8fafc;
-      border: 2px solid #b91c1c; border-radius: 12px; overflow: hidden;
+      width: min(860px, 100%); background: #0b0b0f; color: #f8fafc;
+      border: 2px solid #dc2626; border-radius: 12px; overflow: hidden;
+      box-shadow: 0 0 42px rgba(220, 38, 38, 0.35), 0 18px 50px rgba(0, 0, 0, 0.75);
     }
     .doom-bar {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 8px 12px; background: #1f1113; border-bottom: 1px solid #7f1d1d; font-size: 0.82rem;
+      padding: 8px 12px; background: linear-gradient(90deg, #22080a, #140c10, #1f0a0c);
+      border-bottom: 1px solid #991b1b; font-size: 0.8rem;
     }
-    .doom-bar strong { color: #f87171; letter-spacing: 0.06em; }
+    .doom-bar strong { color: #f87171; letter-spacing: 0.08em; text-shadow: 0 0 10px rgba(239, 68, 68, 0.6); }
+    .doom-stage { position: relative; background: #000; line-height: 0; }
     .doom-canvas {
       display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
       background: #000; image-rendering: pixelated; cursor: crosshair;
     }
+    .doom-crt {
+      pointer-events: none; position: absolute; inset: 0;
+      background:
+        repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.17) 0px, rgba(0, 0, 0, 0.17) 1px, transparent 1px, transparent 3px),
+        radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.48) 100%);
+    }
     .doom-hud {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 8px 12px; background: #18181b; border-top: 1px solid #3f3f46; font-size: 0.78rem;
+      padding: 7px 12px; background: #141419; border-top: 1px solid #3f3f46; font-size: 0.74rem; color: #cbd5e1;
     }
+    .doom-hud b { color: #fbbf24; }
   </style>
 </head>
 <body>
@@ -141,7 +181,6 @@
         <span class="pill"><span id="boardLed" class="led"></span><span id="boardText">Board: OFFLINE</span></span>
         <span class="pill"><span id="stateLed" class="led"></span><span id="stateText">STATE: IDLE</span></span>
         <span class="pill"><span id="modeLed" class="led blue"></span><span id="modeText">MODE: GAUGE</span></span>
-        <button id="btnDoom" class="btn" title="Play MagLev DOOM Easter Egg">DOOM</button>
         <button id="btnNight" class="btn">Night Mode</button>
         <button id="btnReconnect" class="btn">Reconnect</button>
       </div>
@@ -241,23 +280,33 @@
     </section>
   </div>
 
+  <!-- Suspicious Corner Easter-Egg Trigger -->
+  <button id="btnSecret" class="secret-trigger" title="⚠ CORE 0 ANOMALY (0x666) — ห้ามกดเด็ดขาด!">
+    <span class="secret-dot"></span>
+    <span class="secret-idle">0x666 // ?</span>
+    <span class="secret-hover">⚠ DO NOT CLICK</span>
+  </button>
+
   <!-- DOOM Easter Egg Modal -->
   <div id="doomModal" class="doom-overlay" role="dialog" aria-label="MagLev DOOM">
     <div class="doom-win">
       <div class="doom-bar">
-        <strong>MAGLEV DOOM // E1M1 HALL-EFFECT HANGAR</strong>
+        <strong class="mono">SECTOR 0x666 // MAGLEV DOOM: HELL-COIL</strong>
         <div class="pills">
-          <button id="btnDoomMag" class="btn btn-xs">Magnet Fire: OFF</button>
+          <button id="btnDoomMag" class="btn btn-xs">49E Magnet Fire: OFF</button>
           <button id="btnDoomSfx" class="btn btn-xs">SFX: ON</button>
+          <button id="btnDoomBgm" class="btn btn-xs">BGM: ON</button>
           <button id="btnDoomReset" class="btn btn-xs btn-primary">Restart (R)</button>
           <button id="btnDoomClose" class="btn btn-xs btn-danger">Close (ESC)</button>
         </div>
       </div>
-      <canvas id="doomCanvas" class="doom-canvas" width="320" height="200"></canvas>
+      <div class="doom-stage">
+        <canvas id="doomCanvas" class="doom-canvas" width="320" height="200"></canvas>
+        <div class="doom-crt"></div>
+      </div>
       <div class="doom-hud mono">
-        <span id="doomStats">HP: 100 | KILLS: 0 | WAVE: 1</span>
-        <span id="doomMagHud">49E Str: -- (Trigger &ge; 350)</span>
-        <span>W/S เดิน · A/D สไลด์ · &larr;/&rarr; หัน · Space/คลิก ยิง</span>
+        <span id="doomMagHud">49E Str: -- (Fire &ge; 350 · BFG &ge; 750)</span>
+        <span><b>คลิกจอ</b> เล็งเมาส์/ยิง · <b>WASD</b> เดิน · <b>1/2/3</b> ปืน · <b>Space</b> ยิง · <b>R</b> เริ่มใหม่</span>
       </div>
     </div>
   </div>
@@ -474,121 +523,534 @@
       connectMqtt();
 
       // =====================================================================
-      // Self-Contained 3D Raycaster Mini-DOOM (0% CPU when closed)
+      // SECTOR 0x666 // MAGLEV DOOM: HELL-COIL (Procedural 3D Raycaster)
+      // 0% CPU & 0% Audio when closed — assets lazily generated on first open
       // =====================================================================
       const doomModal  = $('doomModal');
       const doomCanvas = $('doomCanvas');
       const dCtx       = doomCanvas.getContext('2d');
+      const W = 320, H = 200, VIEW_H = 168, HALF_Y = 84, TEX_SZ = 32, SPR_SZ = 24;
+      const FOV_SCALE = 0.66;
+
+      // 18x18 UAC MagLev Facility: 1=Tech Steel, 2=Hell Brick, 3=Hazard Reactor, 4=MagLev Blue Coil
       const MAP = [
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-        [1,0,0,0,0,0,2,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,2,0,0,3,3,0,0,0,0,1],
-        [1,0,0,2,0,0,0,0,0,3,0,0,0,2,0,1],
-        [1,0,0,2,0,0,0,0,0,0,0,0,0,2,0,1],
-        [1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
-        [1,2,2,0,0,0,1,0,0,0,0,2,2,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,3,0,0,0,0,0,0,1],
-        [1,0,3,3,0,0,0,0,3,0,0,0,1,1,0,1],
-        [1,0,3,0,0,0,0,0,0,0,0,0,0,1,0,1],
-        [1,0,0,0,0,2,0,0,0,0,0,0,0,0,0,1],
-        [1,0,0,0,0,2,0,0,0,2,2,0,0,0,0,1],
-        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1],
+        [1,0,0,0,0,0,1,0,0,0,0,1,0,0,2,2,0,1],
+        [1,0,0,3,0,0,0,0,0,0,0,0,0,0,2,0,0,1],
+        [1,0,0,3,0,0,0,0,4,4,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,1],
+        [1,1,1,0,0,2,0,0,0,0,0,0,2,3,0,0,0,1],
+        [1,0,0,0,0,2,0,0,0,0,0,0,2,0,0,1,1,1],
+        [1,0,0,0,0,0,0,0,4,4,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,4,4,0,0,0,0,0,0,0,1],
+        [1,1,1,0,0,2,0,0,0,0,0,0,2,0,0,0,0,1],
+        [1,0,0,0,0,2,0,0,0,0,0,0,2,0,0,3,0,1],
+        [1,0,0,3,0,0,0,0,0,0,0,0,0,0,0,3,0,1],
+        [1,0,0,3,0,0,0,0,4,4,0,0,0,0,0,0,0,1],
+        [1,0,2,0,0,0,0,0,0,0,0,0,0,0,2,0,0,1],
+        [1,0,2,2,0,0,1,0,0,0,0,1,0,0,2,0,0,1],
+        [1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
       ];
-      const MW = 16, MH = 15, W = 320, H = 200;
+      const MW = 18, MH = 18;
+      const ENEMY_SPOTS = [
+        [9.5,2.5],[15.5,4.5],[15.5,9.5],[15.5,15.5],[9.5,15.5],
+        [4.5,15.5],[2.5,9.5],[7.5,6.5],[10.5,11.5],[13.5,1.5]
+      ];
+      const PICKUP_SPOTS = [[8.5,2.5],[14.5,8.5],[8.5,15.5],[2.5,8.5],[6.5,8.5],[11.5,8.5]];
+
       const keys = {};
-      let dRaf = 0, dOpen = false, dLastTs = 0, dSfx = true, dMagFire = false, dMagLatch = false;
-      let audioCtx = null;
-      let pl = {}, enemies = [], wave = 1, kills = 0, gunRecoil = 0, muzzle = 0, hurtFlash = 0, fireCd = 0;
+      let dRaf = 0, dOpen = false, dLastTs = 0, dSfx = true, dBgm = true;
+      let dMagFire = false, dMagLatch = false, dMagBfgLatch = false, mouseDown = false;
+      let audioCtx = null, assetsReady = false;
+      let frameImg = null, frameBuf = null;
+      const zBuf = new Float32Array(W);
+      const TEX = {}, SPR = {};
+
+      // Game State
+      let pl = {}, enemies = [], projs = [], parts = [], pickups = [], shells = [];
+      let wave = 1, kills = 0, score = 0, combo = 0, comboTimer = 0;
+      let bootTimer = 0, elapsed = 0, bgmStep = 0, bgmAcc = 0;
+      let recoil = 0, muzzle = 0, muzzleColor = 0, fireCd = 0, hitMarker = 0, shake = 0;
+      let hurtFlash = 0, pickupFlash = 0, bfgFlash = 0, grinTimer = 0, faceLook = 0, faceTimer = 0;
+      let bannerText = '', bannerColor = '#fbbf24', bannerTimer = 0;
+      let aimTarget = null;
+
+      // ---------- Lazy Procedural Textures (32x32) & Pixel Sprites (24x24) ----------
+      function hash2(x, y) { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
+
+      function buildAssets() {
+        if (assetsReady) return;
+        assetsReady = true;
+        frameImg = dCtx.createImageData(W, VIEW_H);
+        frameBuf = frameImg.data;
+
+        const mkTex = fn => {
+          const a = new Uint8Array(TEX_SZ * TEX_SZ * 3);
+          for (let y = 0; y < TEX_SZ; y++) for (let x = 0; x < TEX_SZ; x++) {
+            const [r, g, b] = fn(x, y, hash2(x, y));
+            const i = (y * TEX_SZ + x) * 3;
+            a[i] = Math.max(0, Math.min(255, r));
+            a[i + 1] = Math.max(0, Math.min(255, g));
+            a[i + 2] = Math.max(0, Math.min(255, b));
+          }
+          return a;
+        };
+
+        // 1: UAC Riveted Steel + Cyan Telemetry Strip
+        TEX[1] = mkTex((x, y, n) => {
+          const seam = x === 0 || x === 16 || y === 0 || y === 31;
+          const rivet = (x === 3 || x === 13 || x === 19 || x === 29) && (y === 3 || y === 28);
+          if (y === 15 || y === 16) return x % 4 === 0 ? [20, 75, 110] : [56, 208, 255];
+          const base = seam ? 42 : (rivet ? 155 : 88 + (n * 18 - 9) + (y < 15 ? 8 : -6));
+          return [base * 0.92, base * 0.98, base * 1.08];
+        });
+
+        // 2: Hell Crimson Brick + Glowing Ember Mortar
+        TEX[2] = mkTex((x, y, n) => {
+          const row = y >> 3;
+          const bx = (x + (row & 1 ? 8 : 0)) & 15;
+          const by = y & 7;
+          if (bx === 0 || by === 0) {
+            const ember = ((x + y * 3) % 19 === 0) ? 1 : 0;
+            return ember ? [245, 110, 30] : [38, 12, 14];
+          }
+          const v = 135 + (n * 38 - 19) - (by === 7 ? 24 : 0) + (by === 1 ? 18 : 0);
+          return [v * 1.18, v * 0.30, v * 0.28];
+        });
+
+        // 3: Industrial Caution Stripes + Reactor Slats
+        TEX[3] = mkTex((x, y, n) => {
+          if (y < 6 || y >= 26) {
+            const stripe = ((x + y) >> 2) & 1;
+            return stripe ? [224, 168, 28] : [26, 26, 30];
+          }
+          if (x < 3 || x > 28) return [64, 68, 76];
+          if (y % 4 === 0) return [32, 22, 20];
+          const glow = 1 - Math.abs(x - 15.5) / 14;
+          return [120 + glow * 130 + n * 12, 52 + glow * 78, 24 + glow * 18];
+        });
+
+        // 4: Glowing MagLev Electromagnetic Coil Pillar
+        TEX[4] = mkTex((x, y, n) => {
+          const edge = x < 4 || x > 27;
+          if (edge) return [42 + n * 16, 48 + n * 16, 60 + n * 16];
+          const coil = (y % 5) < 3;
+          const core = 1 - Math.abs(x - 15.5) / 13;
+          if (coil) return [28 + core * 45, 115 + core * 125, 175 + core * 80];
+          return [20, 30, 48];
+        });
+
+        const mkSpr = fn => {
+          const a = new Uint8Array(SPR_SZ * SPR_SZ * 4);
+          for (let y = 0; y < SPR_SZ; y++) for (let x = 0; x < SPR_SZ; x++) {
+            const px = fn(x, y);
+            if (!px) continue;
+            const i = (y * SPR_SZ + x) * 4;
+            a[i] = px[0]; a[i + 1] = px[1]; a[i + 2] = px[2]; a[i + 3] = 255;
+          }
+          return a;
+        };
+
+        // Cacodemon (2 frames: snarling + charging plasma)
+        const makeCaco = open => mkSpr((x, y) => {
+          const dx = x - 11.5, dy = y - 12, r = Math.hypot(dx, dy);
+          // Horns at top
+          if (y >= 2 && y <= 6 && (Math.abs(x - 6) <= (y - 1) * 0.45 || Math.abs(x - 17) <= (y - 1) * 0.45))
+            return [225, 212, 185];
+          if (r > 9.4) return null;
+          // Eye
+          const er = Math.hypot(dx, y - 9.2);
+          if (er < 3.1) {
+            if (Math.abs(dx) < 0.9 && Math.abs(y - 9.2) < 2.2) return [15, 20, 15];
+            return open ? [110, 255, 120] : [250, 224, 65];
+          }
+          // Mouth & fangs
+          const mh = open ? 3.2 : 1.9;
+          if (y >= 14.5 && y <= 14.5 + mh && Math.abs(dx) < 4.8) {
+            if (y < 15.6 && (x === 8 || x === 11 || x === 13 || x === 15)) return [248, 248, 240];
+            return open ? [255, 130, 40] : [35, 8, 18];
+          }
+          const lit = Math.max(0.35, 1 - Math.hypot(dx + 2.5, dy + 2.5) / 13);
+          return [(235 * lit) | 0, (36 * lit) | 0, (48 * lit) | 0];
+        });
+        SPR.caco0 = makeCaco(false);
+        SPR.caco1 = makeCaco(true);
+
+        // Cyber-Imp (2 frames: stalking + casting fire)
+        const makeImp = atk => mkSpr((x, y) => {
+          const dx = x - 11.5;
+          // Horns
+          if ((x === 8 || x === 15) && y >= 2 && y <= 4) return [215, 195, 165];
+          // Head
+          if (Math.hypot(dx, y - 6) < 3.2) {
+            if (y === 6 && (x === 10 || x === 13)) return [255, 70, 35];
+            return [155, 78, 42];
+          }
+          // Torso
+          if (y >= 9 && y <= 16 && Math.abs(dx) <= 3.6 - (y - 9) * 0.12) {
+            const shade = 1 - Math.abs(dx) / 5.5;
+            return [(168 * shade) | 0, (74 * shade) | 0, (40 * shade) | 0];
+          }
+          // Arms & claws / fireball glow
+          if (y >= 9 && y <= 14 && Math.abs(dx) >= 3.5 && Math.abs(dx) <= 6.8) {
+            if (atk && Math.abs(dx) >= 5.2 && y <= 12) return [255, 175, 45];
+            return [130, 56, 30];
+          }
+          // Legs
+          const stride = atk ? 1 : 0;
+          if (y >= 17 && y <= 22 && (Math.abs(x - (9 - stride)) <= 1.3 || Math.abs(x - (14 + stride)) <= 1.3))
+            return [108, 48, 28];
+          return null;
+        });
+        SPR.imp0 = makeImp(false);
+        SPR.imp1 = makeImp(true);
+
+        // MagLev Baron (Heavy Boss — horned violet/crimson brute with glowing core)
+        const makeBaron = atk => mkSpr((x, y) => {
+          const dx = x - 11.5;
+          // Curved horns
+          if (y >= 1 && y <= 5 && (Math.abs(x - (4 + y * 0.6)) < 1.3 || Math.abs(x - (19 - y * 0.6)) < 1.3))
+            return [238, 224, 190];
+          // Head
+          if (Math.hypot(dx, y - 5.5) < 3.7) {
+            if (y === 5 && (x === 10 || x === 13)) return [80, 255, 255];
+            return [170, 35, 92];
+          }
+          // Broad armored shoulders & torso
+          if (y >= 8 && y <= 16 && Math.abs(dx) <= 6.2) {
+            if (Math.hypot(dx, y - 12) < 2.2) return atk ? [120, 255, 255] : [255, 65, 185];
+            const s = 1 - Math.abs(dx) / 8.5;
+            return [(165 * s) | 0, (28 * s) | 0, (98 * s) | 0];
+          }
+          // Heavy arms
+          if (y >= 8 && y <= 15 && Math.abs(dx) > 6.2 && Math.abs(dx) <= 9.2) {
+            if (atk && y >= 12) return [120, 240, 255];
+            return [128, 24, 72];
+          }
+          // Legs
+          if (y >= 17 && y <= 23 && (Math.abs(x - 8) <= 2 || Math.abs(x - 15) <= 2))
+            return [86, 24, 58];
+          return null;
+        });
+        SPR.baron0 = makeBaron(false);
+        SPR.baron1 = makeBaron(true);
+
+        // Pickups: Medkit, Plasma Cell, Overcharge Orb
+        SPR.medkit = mkSpr((x, y) => {
+          if (x < 4 || x > 19 || y < 8 || y > 21) return null;
+          if (x === 4 || x === 19 || y === 8 || y === 21) return [148, 163, 184];
+          if ((Math.abs(x - 11.5) <= 1.2 && y >= 11 && y <= 18) || (Math.abs(y - 14.5) <= 1.2 && x >= 8 && x <= 15))
+            return [34, 210, 96];
+          return [238, 244, 250];
+        });
+        SPR.ammo = mkSpr((x, y) => {
+          if (x < 6 || x > 17 || y < 6 || y > 21) return null;
+          if (y <= 8 || y >= 19 || x === 6 || x === 17) return [60, 74, 92];
+          if (y % 3 === 0) return [30, 120, 155];
+          return [56, 238, 255];
+        });
+        SPR.overcharge = mkSpr((x, y) => {
+          const r = Math.hypot(x - 11.5, y - 12);
+          if (r > 7.5) return null;
+          if (r < 3.2) return [255, 255, 215];
+          if (r < 5.5) return [250, 204, 21];
+          return [56, 228, 255];
+        });
+      }
+
+      // ---------- WebAudio Retro Synth SFX + Driving Metal Bass BGM ----------
+      function getAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
 
       function playSfx(type) {
         if (!dSfx) return;
         try {
-          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          if (audioCtx.state === 'suspended') audioCtx.resume();
-          const t = audioCtx.currentTime;
-          if (type === 'shoot') {
-            const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.14, audioCtx.sampleRate);
+          const ctx = getAudio(), t = ctx.currentTime;
+          if (type === 'shotgun') {
+            // Layered punchy double-barrel blast + low thump
+            const buf = ctx.createBuffer(1, (ctx.sampleRate * 0.20) | 0, ctx.sampleRate);
             const ch = buf.getChannelData(0);
-            for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ch.length * 0.25));
-            const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
-            src.buffer = buf; g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
-            src.connect(g).connect(audioCtx.destination); src.start(t);
+            for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ch.length * 0.22));
+            const src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+            flt.type = 'lowpass'; flt.frequency.setValueAtTime(1900, t); flt.frequency.exponentialRampToValueAtTime(220, t + 0.19);
+            src.buffer = buf; g.gain.setValueAtTime(0.36, t); g.gain.exponentialRampToValueAtTime(0.008, t + 0.20);
+            src.connect(flt).connect(g).connect(ctx.destination); src.start(t);
+
+            const sub = ctx.createOscillator(), sg = ctx.createGain();
+            sub.type = 'triangle'; sub.frequency.setValueAtTime(145, t); sub.frequency.exponentialRampToValueAtTime(34, t + 0.14);
+            sg.gain.setValueAtTime(0.32, t); sg.gain.exponentialRampToValueAtTime(0.008, t + 0.14);
+            sub.connect(sg).connect(ctx.destination); sub.start(t); sub.stop(t + 0.15);
+          } else if (type === 'plasma') {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'sawtooth'; o.frequency.setValueAtTime(980, t); o.frequency.exponentialRampToValueAtTime(190, t + 0.09);
+            g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.006, t + 0.09);
+            o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.10);
+          } else if (type === 'bfg') {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'sawtooth'; o.frequency.setValueAtTime(280, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.42);
+            g.gain.setValueAtTime(0.30, t); g.gain.exponentialRampToValueAtTime(0.006, t + 0.42);
+            o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.44);
+          } else if (type === 'pickup' || type === 'wave') {
+            const notes = type === 'wave' ? [330, 440, 554, 659] : [523, 784];
+            notes.forEach((f, idx) => {
+              const o = ctx.createOscillator(), g = ctx.createGain();
+              o.type = 'square'; o.frequency.setValueAtTime(f, t + idx * 0.06);
+              g.gain.setValueAtTime(0.10, t + idx * 0.06); g.gain.exponentialRampToValueAtTime(0.005, t + idx * 0.06 + 0.09);
+              o.connect(g).connect(ctx.destination); o.start(t + idx * 0.06); o.stop(t + idx * 0.06 + 0.10);
+            });
+          } else if (type === 'breach') {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'sawtooth'; o.frequency.setValueAtTime(160, t); o.frequency.linearRampToValueAtTime(640, t + 0.18);
+            o.frequency.linearRampToValueAtTime(220, t + 0.36);
+            g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.006, t + 0.38);
+            o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.39);
           } else {
-            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-            osc.type = type === 'hurt' ? 'sawtooth' : 'square';
-            osc.frequency.setValueAtTime(type === 'kill' ? 220 : 120, t);
-            osc.frequency.exponentialRampToValueAtTime(45, t + 0.16);
-            g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.005, t + 0.16);
-            osc.connect(g).connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.16);
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = type === 'hurt' ? 'sawtooth' : 'square';
+            o.frequency.setValueAtTime(type === 'kill' ? 250 : (type === 'hit' ? 420 : 125), t);
+            o.frequency.exponentialRampToValueAtTime(type === 'hit' ? 180 : 42, t + (type === 'hit' ? 0.05 : 0.18));
+            g.gain.setValueAtTime(type === 'hit' ? 0.09 : 0.18, t);
+            g.gain.exponentialRampToValueAtTime(0.005, t + (type === 'hit' ? 0.05 : 0.18));
+            o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + (type === 'hit' ? 0.06 : 0.19));
           }
         } catch (_) {}
       }
 
-      function spawnWave(n) {
-        enemies = [];
-        const spots = [[12.5,2.5],[13.5,12.5],[2.5,12.5],[7.5,7.5],[10.5,4.5],[4.5,8.5],[13.5,7.5]];
-        for (let i = 0; i < Math.min(spots.length, 3 + n); i++) {
-          const s = spots[i];
-          enemies.push({ x: s[0], y: s[1], hp: 2 + Math.floor(n / 2), hit: 0, atkCd: 0.8 + Math.random() });
-        }
+      // E1M1-inspired driving chiptune bass riff (ticked only while modal is open)
+      const BGM_RIFF = [
+        82.4, 82.4, 164.8, 82.4, 82.4, 146.8, 82.4, 82.4,
+        130.8, 82.4, 82.4, 116.5, 82.4, 82.4, 123.5, 130.8,
+        82.4, 82.4, 164.8, 82.4, 82.4, 146.8, 82.4, 82.4,
+        130.8, 82.4, 82.4, 116.5, 110.0, 98.0, 92.5, 87.3
+      ];
+      function tickBgm(dt) {
+        if (!dBgm || !dSfx || pl.hp <= 0 || bootTimer > 0) return;
+        bgmAcc += dt;
+        const stepDur = 0.135;
+        if (bgmAcc < stepDur) return;
+        bgmAcc -= stepDur;
+        try {
+          const ctx = getAudio(), t = ctx.currentTime;
+          const freq = BGM_RIFF[bgmStep++ % BGM_RIFF.length];
+          const o = ctx.createOscillator(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, t);
+          flt.type = 'lowpass'; flt.frequency.setValueAtTime(520, t);
+          g.gain.setValueAtTime(0.055, t); g.gain.exponentialRampToValueAtTime(0.004, t + 0.11);
+          o.connect(flt).connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.12);
+        } catch (_) {}
       }
 
-      function resetDoom() {
-        pl = { x: 2.5, y: 2.5, a: 0.4, hp: 100, bob: 0 };
-        wave = 1; kills = 0; gunRecoil = muzzle = hurtFlash = fireCd = 0;
-        spawnWave(wave);
-      }
-
+      // ---------- Helpers ----------
       function isWall(x, y) {
         const ix = Math.floor(x), iy = Math.floor(y);
         return iy < 0 || iy >= MH || ix < 0 || ix >= MW || MAP[iy][ix] > 0;
       }
 
-      function shootDoom() {
-        if (pl.hp <= 0 || fireCd > 0) return;
-        fireCd = 0.28; gunRecoil = 1.0; muzzle = 0.12;
-        playSfx('shoot');
-        let best = null, bestD = 12;
-        for (const e of enemies) {
-          if (e.hp <= 0) continue;
-          const dx = e.x - pl.x, dy = e.y - pl.y, dist = Math.hypot(dx, dy);
-          let ang = Math.atan2(dy, dx) - pl.a;
-          while (ang > Math.PI) ang -= Math.PI * 2;
-          while (ang < -Math.PI) ang += Math.PI * 2;
-          if (Math.abs(ang) < 0.22 && dist < bestD) {
-            // Check line-of-sight wall occlusion
-            let blocked = false;
-            for (let s = 0.3; s < dist; s += 0.2) {
-              if (isWall(pl.x + Math.cos(pl.a + ang) * s, pl.y + Math.sin(pl.a + ang) * s)) { blocked = true; break; }
-            }
-            if (!blocked) { best = e; bestD = dist; }
-          }
+      function hasLOS(x1, y1, x2, y2) {
+        const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy);
+        if (d < 0.25) return true;
+        const steps = Math.ceil(d / 0.18);
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          if (isWall(x1 + dx * t, y1 + dy * t)) return false;
         }
-        if (best) {
-          best.hp--; best.hit = 0.14;
-          if (best.hp <= 0) { kills++; playSfx('kill'); }
+        return true;
+      }
+
+      function showBanner(text, color = '#fbbf24', dur = 1.6) {
+        bannerText = text; bannerColor = color; bannerTimer = dur;
+      }
+
+      function spawnParticles(x, y, z, color, count, speed = 2.6) {
+        for (let i = 0; i < count && parts.length < 140; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = (0.3 + Math.random() * 0.9) * speed;
+          parts.push({
+            x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+            vz: 0.4 + Math.random() * 1.9, life: 0.28 + Math.random() * 0.32,
+            maxLife: 0.6, color, size: 1.5 + Math.random() * 2.2
+          });
         }
       }
 
-      function updateDoom(dt) {
-        if (fireCd > 0) fireCd -= dt;
-        if (gunRecoil > 0) gunRecoil = Math.max(0, gunRecoil - dt * 5);
-        if (muzzle > 0) muzzle = Math.max(0, muzzle - dt);
-        if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - dt * 2.5);
+      function spawnWave(n) {
+        enemies = [];
+        const total = Math.min(ENEMY_SPOTS.length, 3 + n);
+        for (let i = 0; i < total; i++) {
+          const [sx, sy] = ENEMY_SPOTS[i];
+          const isBoss = (n >= 2 && i === total - 1);
+          const kind = isBoss ? 'baron' : (i % 2 === 0 ? 'caco' : 'imp');
+          const maxHp = kind === 'baron' ? (10 + n * 3) : (kind === 'caco' ? (3 + Math.floor(n / 2)) : (2 + Math.floor(n / 2)));
+          enemies.push({
+            x: sx, y: sy, kind, hp: maxHp, maxHp,
+            hit: 0, die: 0, atkCd: 1.0 + Math.random() * 1.4, phase: Math.random() * 6.28
+          });
+        }
+        // Refresh pickups if sparse
+        if (pickups.length < 3) {
+          const pSpot = PICKUP_SPOTS[(n - 1) % PICKUP_SPOTS.length];
+          pickups.push({ x: pSpot[0], y: pSpot[1], kind: 'ammo' });
+          const pSpot2 = PICKUP_SPOTS[(n + 2) % PICKUP_SPOTS.length];
+          pickups.push({ x: pSpot2[0], y: pSpot2[1], kind: n % 2 === 0 ? 'overcharge' : 'medkit' });
+        }
+        showBanner(`WAVE ${n} — ${n >= 2 ? 'BARON INCOMING!' : 'RIP & TEAR!'}`, n >= 2 ? '#f472b6' : '#fbbf24', 2.0);
+      }
 
-        // Optional live ESP32 49E Magnet Trigger
+      function resetDoom() {
+        pl = { x: 2.5, y: 2.5, a: 0.45, hp: 100, armor: 50, cells: 35, weapon: 0, bob: 0, overcharge: 0 };
+        wave = 1; kills = 0; score = 0; combo = 0; comboTimer = 0;
+        recoil = muzzle = fireCd = hitMarker = shake = hurtFlash = pickupFlash = bfgFlash = grinTimer = 0;
+        projs = []; parts = []; shells = [];
+        pickups = [
+          { x: 6.5, y: 8.5, kind: 'ammo' },
+          { x: 11.5, y: 8.5, kind: 'medkit' },
+          { x: 8.5, y: 2.5, kind: 'overcharge' }
+        ];
+        spawnWave(wave);
+      }
+
+      function switchWeapon(idx) {
+        pl.weapon = ((idx % 3) + 3) % 3;
+        recoil = Math.max(recoil, 0.35);
+      }
+
+      function damageEnemy(e, dmg, hitX, hitY) {
+        if (e.hp <= 0) return;
+        e.hp -= dmg;
+        e.hit = 0.14;
+        hitMarker = 0.16;
+        spawnParticles(hitX ?? e.x, hitY ?? e.y, 0.5, e.kind === 'baron' ? '#e879f9' : '#ef4444', 9, 2.8);
+        if (e.hp <= 0) {
+          e.die = 0.28;
+          kills++;
+          combo = comboTimer > 0 ? combo + 1 : 1;
+          comboTimer = 2.6;
+          const pts = (e.kind === 'baron' ? 500 : (e.kind === 'caco' ? 150 : 100)) * combo;
+          score += pts;
+          grinTimer = 0.65;
+          playSfx('kill');
+          spawnParticles(e.x, e.y, 0.52, e.kind === 'baron' ? '#f472b6' : '#dc2626', 20, 3.6);
+          spawnParticles(e.x, e.y, 0.55, '#fb923c', 10, 2.4);
+          if (combo >= 2) {
+            const labels = ['', '', 'DOUBLE KILL!', 'MULTI KILL!', 'ULTRA KILL!', 'GODLIKE!'];
+            showBanner(`${labels[Math.min(combo, 5)]} +${pts}`, '#fde047', 1.4);
+          }
+          // Loot drop
+          const roll = Math.random();
+          if (e.kind === 'baron') pickups.push({ x: e.x, y: e.y, kind: 'overcharge' });
+          else if (roll < 0.34)   pickups.push({ x: e.x, y: e.y, kind: 'ammo' });
+          else if (roll < 0.54)   pickups.push({ x: e.x, y: e.y, kind: 'medkit' });
+        } else {
+          playSfx('hit');
+        }
+      }
+
+      function fireWeapon(forceBfg = false) {
+        if (pl.hp <= 0 || bootTimer > 0 || fireCd > 0) return;
+        const w = forceBfg ? 2 : pl.weapon;
+        const boosted = pl.overcharge > 0;
+        const rateMul = boosted ? 0.55 : 1.0;
+
+        if (w === 0) {
+          // [1] SUPER SHOTGUN — 7-pellet hitscan cone
+          fireCd = 0.44 * rateMul; recoil = 1.0; muzzle = 0.14; muzzleColor = 0; shake = Math.max(shake, 4.5);
+          playSfx('shotgun');
+          shells.push({ x: W / 2 + 12, y: VIEW_H - 26, vx: 65 + Math.random() * 35, vy: -95 - Math.random() * 35, life: 0.55 });
+          shells.push({ x: W / 2 + 18, y: VIEW_H - 24, vx: 80 + Math.random() * 40, vy: -115 - Math.random() * 30, life: 0.55 });
+
+          for (let p = -3; p <= 3; p++) {
+            const pa = pl.a + p * 0.036 + (Math.random() - 0.5) * 0.014;
+            const rdx = Math.cos(pa), rdy = Math.sin(pa);
+            let maxD = 12, wx = pl.x, wy = pl.y;
+            for (let s = 0.25; s < 12; s += 0.14) {
+              wx = pl.x + rdx * s; wy = pl.y + rdy * s;
+              if (isWall(wx, wy)) { maxD = s; break; }
+            }
+            let best = null, bestD = maxD;
+            for (const e of enemies) {
+              if (e.hp <= 0) continue;
+              const dx = e.x - pl.x, dy = e.y - pl.y;
+              const proj = dx * rdx + dy * rdy;
+              if (proj > 0.2 && proj < bestD) {
+                const perp = Math.abs(dx * rdy - dy * rdx);
+                if (perp < (e.kind === 'baron' ? 0.55 : 0.40)) { best = e; bestD = proj; }
+              }
+            }
+            if (best) damageEnemy(best, boosted ? 1.25 : 0.72, pl.x + rdx * bestD, pl.y + rdy * bestD);
+            else if (maxD < 11.8) spawnParticles(wx - rdx * 0.1, wy - rdy * 0.1, 0.48 + (Math.random() - 0.5) * 0.15, '#fde047', 2, 1.8);
+          }
+        } else if (w === 1) {
+          // [2] MAG-PLASMA RIFLE — rapid 3D cyan plasma bolts
+          if (!boosted && pl.cells <= 0) { pl.weapon = 0; showBanner('OUT OF CELLS → SHOTGUN', '#f87171', 1.1); return; }
+          if (!boosted) pl.cells--;
+          fireCd = 0.11 * rateMul; recoil = 0.45; muzzle = 0.09; muzzleColor = 1; shake = Math.max(shake, 1.4);
+          playSfx('plasma');
+          const spd = 11.5;
+          projs.push({
+            x: pl.x + Math.cos(pl.a) * 0.35, y: pl.y + Math.sin(pl.a) * 0.35, z: 0.46,
+            vx: Math.cos(pl.a) * spd, vy: Math.sin(pl.a) * spd,
+            fromPlayer: true, kind: 'plasma', dmg: boosted ? 2.4 : 1.35, life: 2.2
+          });
+        } else {
+          // [3] BFG-49E COIL CANNON — devastating magnetic energy orb + AoE blast
+          if (!boosted && pl.cells < 8) {
+            pl.weapon = pl.cells > 0 ? 1 : 0;
+            showBanner('NEED 8 CELLS FOR BFG-49E', '#f87171', 1.1);
+            return;
+          }
+          if (!boosted) pl.cells -= 8;
+          fireCd = 0.85 * rateMul; recoil = 1.4; muzzle = 0.24; muzzleColor = 2; shake = 8.5; bfgFlash = 0.55;
+          playSfx('bfg');
+          const spd = 7.2;
+          projs.push({
+            x: pl.x + Math.cos(pl.a) * 0.4, y: pl.y + Math.sin(pl.a) * 0.4, z: 0.48,
+            vx: Math.cos(pl.a) * spd, vy: Math.sin(pl.a) * spd,
+            fromPlayer: true, kind: 'bfg', dmg: 12, life: 2.8
+          });
+        }
+      }
+
+      // ---------- Simulation Step ----------
+      function updateDoom(dt) {
+        elapsed += dt;
+        if (bootTimer > 0) { bootTimer = Math.max(0, bootTimer - dt); return; }
+
+        if (fireCd > 0) fireCd = Math.max(0, fireCd - dt);
+        if (recoil > 0) recoil = Math.max(0, recoil - dt * 4.5);
+        if (muzzle > 0) muzzle = Math.max(0, muzzle - dt);
+        if (hitMarker > 0) hitMarker = Math.max(0, hitMarker - dt);
+        if (shake > 0) shake = Math.max(0, shake - dt * 18);
+        if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - dt * 2.2);
+        if (pickupFlash > 0) pickupFlash = Math.max(0, pickupFlash - dt * 2.6);
+        if (bfgFlash > 0) bfgFlash = Math.max(0, bfgFlash - dt * 2.2);
+        if (grinTimer > 0) grinTimer = Math.max(0, grinTimer - dt);
+        if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
+        if (bannerTimer > 0) bannerTimer = Math.max(0, bannerTimer - dt);
+        if (pl.overcharge > 0) pl.overcharge = Math.max(0, pl.overcharge - dt);
+
+        faceTimer -= dt;
+        if (faceTimer <= 0) { faceTimer = 0.9 + Math.random() * 1.4; faceLook = Math.floor(Math.random() * 3) - 1; }
+
+        // Optional Live ESP32 49E Magnet Trigger
         const liveStr = latest ? latest.str : null;
-        $('doomMagHud').textContent = `49E Str: ${liveStr != null ? liveStr.toFixed(0) : '--'} (Trigger >= 350)`;
+        $('doomMagHud').textContent = `49E Str: ${liveStr != null ? liveStr.toFixed(0) : '--'} (Fire ≥ 350 · BFG ≥ 750)`;
         if (dMagFire && liveStr != null) {
-          if (liveStr >= 350 && !dMagLatch) { dMagLatch = true; shootDoom(); }
-          else if (liveStr < 250) { dMagLatch = false; }
+          if (liveStr >= 750 && !dMagBfgLatch) { dMagBfgLatch = true; dMagLatch = true; fireWeapon(true); }
+          else if (liveStr >= 350 && !dMagLatch) { dMagLatch = true; fireWeapon(false); }
+          else if (liveStr < 250) { dMagLatch = false; dMagBfgLatch = false; }
         }
 
+        tickBgm(dt);
         if (pl.hp <= 0) return;
 
-        const rotSpd = 2.4 * dt, mvSpd = 3.2 * dt;
+        // Movement & Turning
+        const sprint = (keys['ShiftLeft'] || keys['ShiftRight']) ? 1.45 : 1.0;
+        const rotSpd = 2.5 * dt, mvSpd = 3.5 * sprint * dt;
         if (keys['ArrowLeft'] || keys['KeyQ'])  pl.a -= rotSpd;
         if (keys['ArrowRight'] || keys['KeyE']) pl.a += rotSpd;
         let mx = 0, my = 0;
@@ -597,145 +1059,573 @@
         if (keys['KeyS'] || keys['ArrowDown']) { mx -= cs * mvSpd; my -= sn * mvSpd; }
         if (keys['KeyA']) { mx += sn * mvSpd; my -= cs * mvSpd; }
         if (keys['KeyD']) { mx -= sn * mvSpd; my += cs * mvSpd; }
-        if (!isWall(pl.x + mx * 2.2, pl.y)) pl.x += mx;
-        if (!isWall(pl.x, pl.y + my * 2.2)) pl.y += my;
-        if (mx || my) pl.bob += dt * 11;
+        const pad = 0.24;
+        if (!isWall(pl.x + mx + (mx > 0 ? pad : -pad), pl.y)) pl.x += mx;
+        if (!isWall(pl.x, pl.y + my + (my > 0 ? pad : -pad))) pl.y += my;
+        if (mx || my) pl.bob += dt * (sprint > 1 ? 14 : 10);
 
+        // Hold to fire (Mouse or Space)
+        if (mouseDown || keys['Space']) fireWeapon(false);
+
+        // Update Pickups
+        for (let i = pickups.length - 1; i >= 0; i--) {
+          const pk = pickups[i];
+          if (Math.hypot(pk.x - pl.x, pk.y - pl.y) < 0.58) {
+            if (pk.kind === 'medkit') {
+              if (pl.hp >= 100 && pl.armor >= 100) continue;
+              pl.hp = Math.min(100, pl.hp + 30);
+              pl.armor = Math.min(100, pl.armor + 15);
+              showBanner('+30 HEALTH · +15 ARMOR', '#4ade80', 1.2);
+            } else if (pk.kind === 'ammo') {
+              pl.cells = Math.min(99, pl.cells + 18);
+              showBanner('+18 PLASMA CELLS', '#38bdf8', 1.2);
+            } else {
+              pl.overcharge = 6.5;
+              pl.cells = Math.min(99, pl.cells + 12);
+              showBanner('⚡ MAGLEV OVERCHARGE (6s) ⚡', '#fde047', 1.8);
+            }
+            pickupFlash = 0.45; playSfx('pickup');
+            pickups.splice(i, 1);
+          }
+        }
+
+        // Update Enemies
         let alive = 0;
+        aimTarget = null;
+        let bestAim = 12;
         for (const e of enemies) {
-          if (e.hp <= 0) continue;
+          if (e.hp <= 0) { if (e.die > 0) e.die = Math.max(0, e.die - dt); continue; }
           alive++;
-          if (e.hit > 0) e.hit -= dt;
+          e.phase += dt * 4.2;
+          if (e.hit > 0) e.hit = Math.max(0, e.hit - dt);
+
           const dx = pl.x - e.x, dy = pl.y - e.y, dist = Math.hypot(dx, dy);
-          if (dist > 1.1 && dist < 10) {
-            const spd = (0.75 + wave * 0.08) * dt;
+          // Check if player crosshair is aimed at this visible demon
+          const toX = -dx / (dist || 1), toY = -dy / (dist || 1);
+          if (toX * cs + toY * sn > 0.985 && dist < bestAim && hasLOS(pl.x, pl.y, e.x, e.y)) {
+            aimTarget = e; bestAim = dist;
+          }
+
+          if (dist > 1.35 && dist < 13) {
+            const baseSpd = e.kind === 'imp' ? 1.35 : (e.kind === 'baron' ? 0.85 : 1.05);
+            const spd = (baseSpd + wave * 0.08) * dt;
             const nx = e.x + (dx / dist) * spd, ny = e.y + (dy / dist) * spd;
             if (!isWall(nx, e.y)) e.x = nx;
             if (!isWall(e.x, ny)) e.y = ny;
-          } else if (dist <= 1.2) {
-            e.atkCd -= dt;
-            if (e.atkCd <= 0) {
-              e.atkCd = 0.9;
-              pl.hp = Math.max(0, pl.hp - 12);
-              hurtFlash = 0.65;
-              playSfx('hurt');
+          }
+
+          // Enemy Ranged & Melee Attack (requires line-of-sight for ranged)
+          e.atkCd -= dt;
+          if (e.atkCd <= 0 && dist < 11) {
+            if (dist <= 1.45) {
+              e.atkCd = 0.85;
+              const dmg = e.kind === 'baron' ? 18 : 11;
+              const absorbed = Math.min(pl.armor, Math.floor(dmg * 0.4));
+              pl.armor -= absorbed; pl.hp = Math.max(0, pl.hp - (dmg - absorbed));
+              hurtFlash = 0.72; shake = Math.max(shake, 5.5); playSfx('hurt');
+            } else if (hasLOS(e.x, e.y, pl.x, pl.y)) {
+              e.atkCd = (e.kind === 'baron' ? 1.55 : (e.kind === 'caco' ? 2.1 : 2.35)) + Math.random() * 0.5;
+              const baseAng = Math.atan2(dy, dx);
+              const shots = e.kind === 'baron' ? [-0.14, 0, 0.14] : [0];
+              const pSpd = e.kind === 'baron' ? 4.8 : 4.1;
+              for (const off of shots) {
+                projs.push({
+                  x: e.x, y: e.y, z: 0.5,
+                  vx: Math.cos(baseAng + off) * pSpd, vy: Math.sin(baseAng + off) * pSpd,
+                  fromPlayer: false, kind: e.kind === 'baron' ? 'baronOrb' : 'fireball',
+                  dmg: e.kind === 'baron' ? 15 : 10, life: 3.5
+                });
+              }
             }
           }
         }
-        if (alive === 0) { wave++; pl.hp = Math.min(100, pl.hp + 25); spawnWave(wave); }
-        $('doomStats').textContent = `HP: ${pl.hp} | KILLS: ${kills} | WAVE: ${wave} | ALIVE: ${alive}`;
+
+        // Update 3D Projectiles
+        for (let i = projs.length - 1; i >= 0; i--) {
+          const p = projs[i];
+          p.life -= dt;
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          if (Math.random() < 0.45) {
+            const c = p.kind === 'plasma' ? '#38bdf8' : (p.kind === 'bfg' ? '#4ade80' : (p.kind === 'baronOrb' ? '#e879f9' : '#fb923c'));
+            spawnParticles(p.x, p.y, p.z, c, 1, 0.6);
+          }
+
+          let dead = p.life <= 0 || isWall(p.x, p.y);
+          if (dead && isWall(p.x, p.y)) {
+            const c = p.kind === 'plasma' ? '#38bdf8' : (p.kind === 'bfg' ? '#4ade80' : '#f97316');
+            spawnParticles(p.x - p.vx * dt, p.y - p.vy * dt, p.z, c, p.kind === 'bfg' ? 22 : 7, p.kind === 'bfg' ? 4.2 : 2.2);
+          }
+
+          if (!dead && p.fromPlayer) {
+            for (const e of enemies) {
+              if (e.hp <= 0) continue;
+              const hitR = p.kind === 'bfg' ? 0.85 : (e.kind === 'baron' ? 0.55 : 0.42);
+              if (Math.hypot(e.x - p.x, e.y - p.y) < hitR) {
+                damageEnemy(e, p.dmg, p.x, p.y);
+                dead = true; break;
+              }
+            }
+          } else if (!dead && !p.fromPlayer) {
+            if (Math.hypot(pl.x - p.x, pl.y - p.y) < 0.42) {
+              const absorbed = Math.min(pl.armor, Math.floor(p.dmg * 0.45));
+              pl.armor -= absorbed; pl.hp = Math.max(0, pl.hp - (p.dmg - absorbed));
+              hurtFlash = 0.72; shake = Math.max(shake, 5.0); playSfx('hurt');
+              dead = true;
+            }
+          }
+
+          // BFG-49E AoE shockwave on detonation!
+          if (dead && p.kind === 'bfg') {
+            bfgFlash = 0.65; shake = 9.0;
+            for (const e of enemies) {
+              if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) < 3.4) {
+                damageEnemy(e, 8, e.x, e.y);
+              }
+            }
+          }
+          if (dead) projs.splice(i, 1);
+        }
+
+        // Update 3D Gravity Particles & Ejected Brass Shells
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const pt = parts[i];
+          pt.life -= dt;
+          if (pt.life <= 0) { parts.splice(i, 1); continue; }
+          pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+          pt.vz -= 6.5 * dt; pt.z += pt.vz * dt;
+          if (pt.z < 0.04) { pt.z = 0.04; pt.vz *= -0.4; pt.vx *= 0.65; pt.vy *= 0.65; }
+        }
+        for (let i = shells.length - 1; i >= 0; i--) {
+          const sh = shells[i];
+          sh.life -= dt;
+          if (sh.life <= 0) { shells.splice(i, 1); continue; }
+          sh.x += sh.vx * dt; sh.vy += 380 * dt; sh.y += sh.vy * dt;
+        }
+
+        // Wave Clear
+        if (alive === 0) {
+          wave++;
+          pl.hp = Math.min(100, pl.hp + 25);
+          pl.cells = Math.min(99, pl.cells + 15);
+          playSfx('wave');
+          spawnWave(wave);
+        }
       }
 
+      // ---------- 3D Pixel-Buffer + FX Renderer ----------
       function renderDoom() {
-        // Sky/Ceiling & Floor gradient
-        const cg = dCtx.createLinearGradient(0, 0, 0, H / 2);
-        cg.addColorStop(0, '#0f172a'); cg.addColorStop(1, '#1e1b2e');
-        dCtx.fillStyle = cg; dCtx.fillRect(0, 0, W, H / 2);
-        const fg = dCtx.createLinearGradient(0, H / 2, 0, H);
-        fg.addColorStop(0, '#1c1917'); fg.addColorStop(1, '#44403c');
-        dCtx.fillStyle = fg; dCtx.fillRect(0, H / 2, W, H / 2);
+        // Breach boot splash
+        if (bootTimer > 0) {
+          dCtx.fillStyle = '#070306'; dCtx.fillRect(0, 0, W, H);
+          for (let i = 0; i < 18; i++) {
+            dCtx.fillStyle = i % 2 ? 'rgba(239,68,68,0.28)' : 'rgba(56,189,248,0.16)';
+            dCtx.fillRect(0, (Math.random() * H) | 0, W, 1 + ((Math.random() * 5) | 0));
+          }
+          dCtx.fillStyle = '#ef4444'; dCtx.font = 'bold 14px monospace'; dCtx.textAlign = 'center';
+          dCtx.fillText('⚠ CORE 0 BREACH // SECTOR 0x666', W / 2, H / 2 - 10);
+          dCtx.fillStyle = '#fca5a5'; dCtx.font = '10px monospace';
+          dCtx.fillText('OVERRIDING PID LOOP -> HELL-COIL PROTOCOL', W / 2, H / 2 + 10);
+          return;
+        }
 
-        const zBuf = new Float32Array(W);
-        const fov = Math.PI / 3;
-        const wallColors = {
-          1: [110, 118, 130], // Tech metal
-          2: [168, 48, 48],   // Hell brick
-          3: [190, 140, 42]   // Hazard yellow
-        };
+        const dirX = Math.cos(pl.a), dirY = Math.sin(pl.a);
+        const planeX = -dirY * FOV_SCALE, planeY = dirX * FOV_SCALE;
+        const invDet = 1.0 / (planeX * dirY - dirX * planeY);
+        const pulse = 0.85 + 0.15 * Math.sin(elapsed * 6);
+        const dynLight = muzzle > 0 ? 0.55 : (bfgFlash > 0 ? 0.45 : 0);
+        const lightTint = muzzleColor === 1 ? [0.4, 1.0, 1.3] : (muzzleColor === 2 ? [0.4, 1.3, 0.7] : [1.3, 0.9, 0.5]);
 
-        // Raycast walls
+        // 1. Rotating Hell-Tech Sky (top half) + Perspective Metallic Grid Floor (bottom half)
+        const skyOff = ((pl.a / (Math.PI * 2)) * 256) | 0;
+        for (let y = 0; y < HALF_Y; y++) {
+          const t = y / HALF_Y;
+          const baseR = (16 + t * 56) | 0;
+          const baseG = (8 + t * 18) | 0;
+          const baseB = (26 + t * 24) | 0;
+          let idx = y * W * 4;
+          for (let x = 0; x < W; x++) {
+            const sx = (x + skyOff) & 255;
+            const ridge = 56 + ((Math.sin(sx * 0.049) * 10 + Math.sin(sx * 0.147) * 6) | 0);
+            if (y > ridge) {
+              frameBuf[idx] = 28; frameBuf[idx + 1] = 12; frameBuf[idx + 2] = 18;
+            } else {
+              const cloud = ((Math.sin(sx * 0.075 + y * 0.12) + Math.cos(sx * 0.04 - y * 0.08)) * 14) | 0;
+              frameBuf[idx]     = Math.min(255, Math.max(0, baseR + cloud));
+              frameBuf[idx + 1] = Math.min(255, Math.max(0, baseG + (cloud >> 2)));
+              frameBuf[idx + 2] = Math.min(255, Math.max(0, baseB + (cloud >> 2)));
+            }
+            frameBuf[idx + 3] = 255;
+            idx += 4;
+          }
+        }
+
+        const rdx0 = dirX - planeX, rdy0 = dirY - planeY;
+        const rdx1 = dirX + planeX, rdy1 = dirY + planeY;
+        for (let y = HALF_Y; y < VIEW_H; y++) {
+          const p = (y - HALF_Y) + 0.5;
+          const rowDist = (0.5 * VIEW_H) / p;
+          const fog = Math.max(0.14, 1 - rowDist / 11.5) + dynLight * Math.max(0, 1 - rowDist / 5.5);
+          const stepX = rowDist * (rdx1 - rdx0) / W;
+          const stepY = rowDist * (rdy1 - rdy0) / W;
+          let fx = pl.x + rowDist * rdx0, fy = pl.y + rowDist * rdy0;
+          let idx = y * W * 4;
+          for (let x = 0; x < W; x++) {
+            const tx = ((fx * 32) | 0) & 31, ty = ((fy * 32) | 0) & 31;
+            const grid = (tx === 0 || ty === 0);
+            const node = (tx < 3 && ty < 3 && ((((fx | 0) + (fy | 0)) & 1) === 0));
+            const checker = (((fx | 0) ^ (fy | 0)) & 1) ? 58 : 46;
+            let r = grid ? 26 : checker, g = grid ? 28 : checker - 3, b = grid ? 36 : checker + 2;
+            if (node) { r = 24; g = 135; b = 178; }
+            frameBuf[idx]     = Math.min(255, (r * fog) | 0);
+            frameBuf[idx + 1] = Math.min(255, (g * fog) | 0);
+            frameBuf[idx + 2] = Math.min(255, (b * fog) | 0);
+            frameBuf[idx + 3] = 255;
+            fx += stepX; fy += stepY; idx += 4;
+          }
+        }
+
+        // 2. Textured DDA Raycast Walls
         for (let x = 0; x < W; x++) {
-          const rayA = pl.a - fov / 2 + (x / W) * fov;
-          const rdx = Math.cos(rayA), rdy = Math.sin(rayA);
+          const camX = (2 * x) / W - 1;
+          const rdx = dirX + planeX * camX, rdy = dirY + planeY * camX;
           let mapX = Math.floor(pl.x), mapY = Math.floor(pl.y);
-          const ddx = Math.abs(1 / (rdx || 1e-6)), ddy = Math.abs(1 / (rdy || 1e-6));
+          const ddx = Math.abs(1 / (rdx || 1e-9)), ddy = Math.abs(1 / (rdy || 1e-9));
           let stepX, stepY, sdx, sdy, hit = 0, side = 0;
           if (rdx < 0) { stepX = -1; sdx = (pl.x - mapX) * ddx; } else { stepX = 1; sdx = (mapX + 1 - pl.x) * ddx; }
           if (rdy < 0) { stepY = -1; sdy = (pl.y - mapY) * ddy; } else { stepY = 1; sdy = (mapY + 1 - pl.y) * ddy; }
 
-          for (let step = 0; step < 32 && !hit; step++) {
+          for (let step = 0; step < 36 && !hit; step++) {
             if (sdx < sdy) { sdx += ddx; mapX += stepX; side = 0; }
             else           { sdy += ddy; mapY += stepY; side = 1; }
             if (mapY >= 0 && mapY < MH && mapX >= 0 && mapX < MW && MAP[mapY][mapX] > 0) hit = MAP[mapY][mapX];
           }
-          const rawDist = Math.max(0.1, (side === 0 ? sdx - ddx : sdy - ddy));
-          const perp = rawDist * Math.cos(rayA - pl.a);
+          const perp = Math.max(0.08, side === 0 ? (sdx - ddx) : (sdy - ddy));
           zBuf[x] = perp;
 
-          const lineH = Math.min(H * 2, H / perp);
-          const y0 = Math.floor((H - lineH) / 2);
-          const hitPos = side === 0 ? (pl.y + rawDist * rdy) : (pl.x + rawDist * rdx);
-          const texStripe = ((hitPos - Math.floor(hitPos)) * 8) | 0;
-          const base = wallColors[hit] || wallColors[1];
-          const shade = Math.max(0.18, 1 - perp / 12) * (side ? 0.72 : 1) * (texStripe === 0 ? 0.78 : 1);
-          dCtx.fillStyle = `rgb(${(base[0]*shade)|0},${(base[1]*shade)|0},${(base[2]*shade)|0})`;
-          dCtx.fillRect(x, y0, 1, lineH);
+          const lineH = Math.max(1, (VIEW_H / perp) | 0);
+          const yStart = Math.max(0, HALF_Y - (lineH >> 1));
+          const yEnd   = Math.min(VIEW_H - 1, HALF_Y + (lineH >> 1));
+          let wallX = side === 0 ? (pl.y + perp * rdy) : (pl.x + perp * rdx);
+          wallX -= Math.floor(wallX);
+          const texX = (wallX * TEX_SZ) & 31;
+          const tex = TEX[hit] || TEX[1];
+
+          const distShade = Math.max(0.14, 1 - perp / 13.5) * (side ? 0.76 : 1.0) * (hit === 4 ? pulse : 1.0);
+          const lBoost = dynLight * Math.max(0, 1 - perp / 6.5);
+          const sr = distShade + lBoost * lightTint[0];
+          const sg = distShade + lBoost * lightTint[1];
+          const sb = distShade + lBoost * lightTint[2];
+
+          const stepT = TEX_SZ / lineH;
+          let texPos = (yStart - HALF_Y + (lineH >> 1)) * stepT;
+          let idx = (yStart * W + x) * 4;
+          for (let y = yStart; y <= yEnd; y++) {
+            const ti = (((texPos | 0) & 31) * TEX_SZ + texX) * 3;
+            frameBuf[idx]     = Math.min(255, (tex[ti]     * sr) | 0);
+            frameBuf[idx + 1] = Math.min(255, (tex[ti + 1] * sg) | 0);
+            frameBuf[idx + 2] = Math.min(255, (tex[ti + 2] * sb) | 0);
+            texPos += stepT;
+            idx += W * 4;
+          }
         }
 
-        // Sprites (Cacodemons) sorted far -> near
-        const sprs = enemies.filter(e => e.hp > 0).map(e => ({ e, d: Math.hypot(e.x - pl.x, e.y - pl.y) })).sort((a, b) => b.d - a.d);
-        for (const { e, d } of sprs) {
-          let ang = Math.atan2(e.y - pl.y, e.x - pl.x) - pl.a;
-          while (ang > Math.PI) ang -= Math.PI * 2;
-          while (ang < -Math.PI) ang += Math.PI * 2;
-          if (Math.abs(ang) > fov * 0.7 || d < 0.25) continue;
-          const sx = Math.floor((0.5 + ang / fov) * W);
-          const sz = Math.min(H * 1.4, H / d);
-          const r = sz * 0.38, cy = H / 2 + sz * 0.04;
-          const xStart = Math.max(0, Math.floor(sx - r)), xEnd = Math.min(W - 1, Math.floor(sx + r));
-          let visible = false;
-          for (let px = xStart; px <= xEnd; px += 2) { if (d < zBuf[px]) { visible = true; break; } }
-          if (!visible) continue;
+        // 3. Per-Column Z-Buffered Pixel Sprites (Enemies & Pickups)
+        const drawList = [];
+        for (const e of enemies) {
+          if (e.hp <= 0 && e.die <= 0) continue;
+          const d2 = (e.x - pl.x) ** 2 + (e.y - pl.y) ** 2;
+          const anim = ((elapsed * 4 + e.phase) | 0) & 1;
+          const spr = e.kind === 'baron' ? (anim ? SPR.baron1 : SPR.baron0)
+                    : (e.kind === 'caco' ? (anim ? SPR.caco1 : SPR.caco0) : (anim ? SPR.imp1 : SPR.imp0));
+          const scale = e.kind === 'baron' ? 1.18 : (e.kind === 'caco' ? 0.88 : 0.92);
+          const bob = e.kind === 'caco' ? Math.sin(e.phase) * 0.10 : 0;
+          drawList.push({ x: e.x, y: e.y, d2, spr, scale: e.hp <= 0 ? scale * (e.die / 0.28) : scale, zOff: bob, flash: e.hit > 0 });
+        }
+        for (const pk of pickups) {
+          const d2 = (pk.x - pl.x) ** 2 + (pk.y - pl.y) ** 2;
+          drawList.push({
+            x: pk.x, y: pk.y, d2, spr: SPR[pk.kind], scale: 0.56,
+            zOff: -0.22 + Math.sin(elapsed * 5 + pk.x) * 0.05, flash: false
+          });
+        }
+        drawList.sort((a, b) => b.d2 - a.d2);
 
-          const shade = Math.max(0.3, 1 - d / 11);
-          dCtx.fillStyle = e.hit > 0 ? '#fff' : `rgb(${(215*shade)|0},${(35*shade)|0},${(45*shade)|0})`;
-          dCtx.beginPath(); dCtx.arc(sx, cy, r, 0, Math.PI * 2); dCtx.fill();
-          // Glowing eye & mouth
-          dCtx.fillStyle = '#fde047';
-          dCtx.beginPath(); dCtx.arc(sx, cy - r * 0.15, Math.max(1.5, r * 0.28), 0, Math.PI * 2); dCtx.fill();
-          dCtx.fillStyle = '#111';
-          dCtx.beginPath(); dCtx.arc(sx, cy - r * 0.15, Math.max(1, r * 0.11), 0, Math.PI * 2); dCtx.fill();
-          dCtx.fillRect(sx - r * 0.35, cy + r * 0.28, r * 0.7, Math.max(2, r * 0.18));
+        for (const s of drawList) {
+          const rx = s.x - pl.x, ry = s.y - pl.y;
+          const tx = invDet * (dirY * rx - dirX * ry);
+          const ty = invDet * (-planeY * rx + planeX * ry);
+          if (ty <= 0.18) continue;
+
+          const scrX = ((W / 2) * (1 + tx / ty)) | 0;
+          const sprH = Math.min(VIEW_H * 2, Math.abs((VIEW_H / ty) * s.scale) | 0);
+          const sprW = sprH;
+          if (sprH < 2) continue;
+
+          const yOff = ((-s.zOff * VIEW_H) / ty) | 0;
+          const y0 = Math.max(0, HALF_Y - (sprH >> 1) + yOff);
+          const y1 = Math.min(VIEW_H - 1, HALF_Y + (sprH >> 1) + yOff);
+          const x0 = Math.max(0, scrX - (sprW >> 1));
+          const x1 = Math.min(W - 1, scrX + (sprW >> 1));
+          const shade = Math.max(0.24, 1 - ty / 13) + dynLight * Math.max(0, 1 - ty / 6);
+
+          for (let sx = x0; sx <= x1; sx++) {
+            if (ty >= zBuf[sx]) continue;
+            const u = (((sx - (scrX - (sprW >> 1))) * SPR_SZ) / sprW) | 0;
+            if (u < 0 || u >= SPR_SZ) continue;
+            for (let sy = y0; sy <= y1; sy++) {
+              const v = (((sy - (HALF_Y - (sprH >> 1) + yOff)) * SPR_SZ) / sprH) | 0;
+              if (v < 0 || v >= SPR_SZ) continue;
+              const si = (v * SPR_SZ + u) * 4;
+              if (!s.spr[si + 3]) continue;
+              const di = (sy * W + sx) * 4;
+              if (s.flash) {
+                frameBuf[di] = 255; frameBuf[di + 1] = 245; frameBuf[di + 2] = 230;
+              } else {
+                frameBuf[di]     = Math.min(255, (s.spr[si]     * shade) | 0);
+                frameBuf[di + 1] = Math.min(255, (s.spr[si + 1] * shade) | 0);
+                frameBuf[di + 2] = Math.min(255, (s.spr[si + 2] * shade) | 0);
+              }
+            }
+          }
         }
 
-        // Crosshair
-        dCtx.strokeStyle = 'rgba(255,255,255,0.65)'; dCtx.lineWidth = 1;
-        dCtx.beginPath(); dCtx.moveTo(W/2 - 5, H/2); dCtx.lineTo(W/2 + 5, H/2); dCtx.moveTo(W/2, H/2 - 5); dCtx.lineTo(W/2, H/2 + 5); dCtx.stroke();
+        // Blit 3D framebuffer with screen shake
+        const shX = shake > 0.2 ? ((Math.random() - 0.5) * shake) | 0 : 0;
+        const shY = shake > 0.2 ? ((Math.random() - 0.5) * shake) | 0 : 0;
+        dCtx.fillStyle = '#000'; dCtx.fillRect(0, 0, W, VIEW_H);
+        dCtx.putImageData(frameImg, shX, shY);
 
-        // Double-barrel Shotgun + Muzzle Flash
-        const bx = Math.sin(pl.bob) * 4, by = Math.abs(Math.cos(pl.bob)) * 3 + gunRecoil * 16;
+        // 4. 3D Glowing Projectiles & Gravity Particles (depth-clipped via zBuf)
+        for (const p of projs) {
+          const rx = p.x - pl.x, ry = p.y - pl.y;
+          const tx = invDet * (dirY * rx - dirX * ry);
+          const ty = invDet * (-planeY * rx + planeX * ry);
+          if (ty <= 0.2) continue;
+          const sx = ((W / 2) * (1 + tx / ty)) + shX;
+          const sy = HALF_Y + ((0.5 - p.z) * VIEW_H) / ty + shY;
+          const ix = Math.max(0, Math.min(W - 1, sx | 0));
+          if (ty >= zBuf[ix]) continue;
+
+          const rad = Math.max(2, ((p.kind === 'bfg' ? 28 : 13) / ty));
+          const outer = p.kind === 'plasma' ? 'rgba(56,189,248,0.45)' : (p.kind === 'bfg' ? 'rgba(74,222,128,0.55)' : (p.kind === 'baronOrb' ? 'rgba(232,121,249,0.5)' : 'rgba(249,115,22,0.5)'));
+          const inner = p.kind === 'plasma' ? '#e0f2fe' : (p.kind === 'bfg' ? '#dcfce7' : (p.kind === 'baronOrb' ? '#fdf4ff' : '#fef08a'));
+          dCtx.fillStyle = outer; dCtx.beginPath(); dCtx.arc(sx, sy, rad * 1.65, 0, Math.PI * 2); dCtx.fill();
+          dCtx.fillStyle = inner; dCtx.beginPath(); dCtx.arc(sx, sy, rad * 0.72, 0, Math.PI * 2); dCtx.fill();
+
+          // BFG-49E electromagnetic lightning arcs zapping nearby visible demons!
+          if (p.kind === 'bfg') {
+            dCtx.strokeStyle = '#86efac'; dCtx.lineWidth = 1.2;
+            for (const e of enemies) {
+              if (e.hp <= 0 || Math.hypot(e.x - p.x, e.y - p.y) > 4.2) continue;
+              const erx = e.x - pl.x, ery = e.y - pl.y;
+              const etx = invDet * (dirY * erx - dirX * ery);
+              const ety = invDet * (-planeY * erx + planeX * ery);
+              if (ety <= 0.2) continue;
+              const ex = ((W / 2) * (1 + etx / ety)) + shX, ey = HALF_Y + shY;
+              const mx1 = (sx + ex) * 0.5 + (Math.random() - 0.5) * 14;
+              const my1 = (sy + ey) * 0.5 + (Math.random() - 0.5) * 14;
+              dCtx.beginPath(); dCtx.moveTo(sx, sy); dCtx.lineTo(mx1, my1); dCtx.lineTo(ex, ey); dCtx.stroke();
+            }
+          }
+        }
+
+        for (const pt of parts) {
+          const rx = pt.x - pl.x, ry = pt.y - pl.y;
+          const tx = invDet * (dirY * rx - dirX * ry);
+          const ty = invDet * (-planeY * rx + planeX * ry);
+          if (ty <= 0.15) continue;
+          const sx = ((W / 2) * (1 + tx / ty)) + shX;
+          const sy = HALF_Y + ((0.5 - pt.z) * VIEW_H) / ty + shY;
+          const ix = Math.max(0, Math.min(W - 1, sx | 0));
+          if (ty >= zBuf[ix]) continue;
+          const sz = Math.max(1, (pt.size * 2.2) / ty);
+          dCtx.fillStyle = pt.color;
+          dCtx.fillRect(sx - sz / 2, sy - sz / 2, sz, sz);
+        }
+
+        // Ejected Shotgun Shells
+        dCtx.fillStyle = '#facc15';
+        for (const sh of shells) {
+          dCtx.fillRect(sh.x, sh.y, 4, 2);
+          dCtx.fillStyle = '#dc2626'; dCtx.fillRect(sh.x - 2, sh.y, 3, 2);
+          dCtx.fillStyle = '#facc15';
+        }
+
+        // 5. First-Person Weapons + Muzzle Flash
+        const bx = Math.sin(pl.bob) * 5 + shX;
+        const by = Math.abs(Math.cos(pl.bob)) * 4 + recoil * 18 + shY;
+        const wy = VIEW_H + by;
+
         if (muzzle > 0) {
-          dCtx.fillStyle = '#fef08a';
-          dCtx.beginPath(); dCtx.arc(W/2 + bx, H - 44 + by, 18, 0, Math.PI * 2); dCtx.fill();
-          dCtx.fillStyle = '#f97316';
-          dCtx.beginPath(); dCtx.arc(W/2 + bx, H - 44 + by, 10, 0, Math.PI * 2); dCtx.fill();
+          const cx = W / 2 + bx, cy = wy - 44;
+          const c1 = muzzleColor === 1 ? '#38bdf8' : (muzzleColor === 2 ? '#4ade80' : '#f97316');
+          const c2 = muzzleColor === 1 ? '#e0f2fe' : (muzzleColor === 2 ? '#dcfce7' : '#fef08a');
+          dCtx.fillStyle = c1;
+          for (let i = 0; i < 6; i++) {
+            const a = i * (Math.PI / 3) + elapsed * 25;
+            dCtx.beginPath();
+            dCtx.moveTo(cx, cy);
+            dCtx.lineTo(cx + Math.cos(a - 0.25) * 14, cy + Math.sin(a - 0.25) * 14);
+            dCtx.lineTo(cx + Math.cos(a) * (muzzleColor === 2 ? 34 : 24), cy + Math.sin(a) * (muzzleColor === 2 ? 34 : 24));
+            dCtx.lineTo(cx + Math.cos(a + 0.25) * 14, cy + Math.sin(a + 0.25) * 14);
+            dCtx.fill();
+          }
+          dCtx.fillStyle = c2; dCtx.beginPath(); dCtx.arc(cx, cy, muzzleColor === 2 ? 15 : 10, 0, Math.PI * 2); dCtx.fill();
         }
-        dCtx.fillStyle = '#3f3f46'; dCtx.fillRect(W/2 - 13 + bx, H - 42 + by, 10, 44); dCtx.fillRect(W/2 + 3 + bx, H - 42 + by, 10, 44);
-        dCtx.fillStyle = '#18181b'; dCtx.fillRect(W/2 - 11 + bx, H - 42 + by, 6, 6);   dCtx.fillRect(W/2 + 5 + bx, H - 42 + by, 6, 6);
-        dCtx.fillStyle = '#78350f'; dCtx.fillRect(W/2 - 18 + bx, H - 14 + by, 36, 18);
 
-        // Minimap
-        const ms = 3;
-        dCtx.fillStyle = 'rgba(0,0,0,0.55)'; dCtx.fillRect(4, 4, MW * ms + 2, MH * ms + 2);
+        if (pl.weapon === 0) {
+          // [1] Super Shotgun
+          dCtx.fillStyle = '#27272a'; dCtx.fillRect(W/2 - 15 + bx, wy - 46, 13, 48); dCtx.fillRect(W/2 + 2 + bx, wy - 46, 13, 48);
+          dCtx.fillStyle = '#71717a'; dCtx.fillRect(W/2 - 13 + bx, wy - 45, 4, 40);  dCtx.fillRect(W/2 + 4 + bx, wy - 45, 4, 40);
+          dCtx.fillStyle = '#09090b'; dCtx.fillRect(W/2 - 12 + bx, wy - 46, 7, 5);   dCtx.fillRect(W/2 + 5 + bx, wy - 46, 7, 5);
+          dCtx.fillStyle = '#b45309'; dCtx.fillRect(W/2 - 18 + bx, wy - 16, 36, 18);
+          dCtx.fillStyle = '#78350f'; dCtx.fillRect(W/2 - 18 + bx, wy - 11, 36, 13);
+        } else if (pl.weapon === 1) {
+          // [2] Mag-Plasma Coil Rifle
+          dCtx.fillStyle = '#1e293b'; dCtx.fillRect(W/2 - 14 + bx, wy - 44, 28, 46);
+          dCtx.fillStyle = '#475569'; dCtx.fillRect(W/2 - 11 + bx, wy - 48, 22, 10);
+          const cg = muzzle > 0 ? '#e0f2fe' : '#38bdf8';
+          dCtx.fillStyle = cg;
+          for (let r = 0; r < 4; r++) dCtx.fillRect(W/2 - 9 + bx, wy - 38 + r * 7, 18, 3);
+          dCtx.fillStyle = '#0f172a'; dCtx.fillRect(W/2 - 4 + bx, wy - 49, 8, 5);
+        } else {
+          // [3] BFG-49E Coil Cannon
+          dCtx.fillStyle = '#14532d'; dCtx.fillRect(W/2 - 26 + bx, wy - 42, 52, 44);
+          dCtx.fillStyle = '#334155'; dCtx.fillRect(W/2 - 22 + bx, wy - 48, 44, 14);
+          dCtx.fillStyle = pl.cells >= 8 || pl.overcharge > 0 ? '#4ade80' : '#ef4444';
+          dCtx.beginPath(); dCtx.arc(W/2 + bx, wy - 26, 9 + Math.sin(elapsed * 12) * 1.2, 0, Math.PI * 2); dCtx.fill();
+          dCtx.fillStyle = '#dcfce7';
+          dCtx.beginPath(); dCtx.arc(W/2 + bx, wy - 26, 4, 0, Math.PI * 2); dCtx.fill();
+        }
+
+        // 6. Dynamic Crosshair + Hitmarker + Target Boss HP Bar
+        const spread = 4 + recoil * 6;
+        dCtx.strokeStyle = aimTarget ? '#ef4444' : (pl.overcharge > 0 ? '#fde047' : 'rgba(255,255,255,0.8)');
+        dCtx.lineWidth = 1;
+        dCtx.beginPath();
+        dCtx.moveTo(W/2 - spread - 4, HALF_Y); dCtx.lineTo(W/2 - spread, HALF_Y);
+        dCtx.moveTo(W/2 + spread, HALF_Y);     dCtx.lineTo(W/2 + spread + 4, HALF_Y);
+        dCtx.moveTo(W/2, HALF_Y - spread - 4); dCtx.lineTo(W/2, HALF_Y - spread);
+        dCtx.moveTo(W/2, HALF_Y + spread);     dCtx.lineTo(W/2, HALF_Y + spread + 4);
+        dCtx.stroke();
+
+        if (hitMarker > 0) {
+          dCtx.strokeStyle = '#fde047';
+          dCtx.beginPath();
+          dCtx.moveTo(W/2 - 5, HALF_Y - 5); dCtx.lineTo(W/2 - 2, HALF_Y - 2);
+          dCtx.moveTo(W/2 + 5, HALF_Y - 5); dCtx.lineTo(W/2 + 2, HALF_Y - 2);
+          dCtx.moveTo(W/2 - 5, HALF_Y + 5); dCtx.lineTo(W/2 - 2, HALF_Y + 2);
+          dCtx.moveTo(W/2 + 5, HALF_Y + 5); dCtx.lineTo(W/2 + 2, HALF_Y + 2);
+          dCtx.stroke();
+        }
+
+        if (aimTarget && aimTarget.hp > 0) {
+          const bw = 76, pct = Math.max(0, aimTarget.hp / aimTarget.maxHp);
+          dCtx.fillStyle = 'rgba(0,0,0,0.65)'; dCtx.fillRect(W/2 - bw/2 - 1, 7, bw + 2, 7);
+          dCtx.fillStyle = aimTarget.kind === 'baron' ? '#e879f9' : '#ef4444';
+          dCtx.fillRect(W/2 - bw/2, 8, bw * pct, 5);
+        }
+
+        // 7. Tactical Minimap with FOV Cone (top-left)
+        const ms = 2.6, mx0 = 5, my0 = 5;
+        dCtx.fillStyle = 'rgba(6,10,18,0.68)'; dCtx.fillRect(mx0 - 1, my0 - 1, MW * ms + 2, MH * ms + 2);
         for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-          if (MAP[y][x]) { dCtx.fillStyle = '#64748b'; dCtx.fillRect(5 + x * ms, 5 + y * ms, ms - 0.5, ms - 0.5); }
+          const t = MAP[y][x];
+          if (!t) continue;
+          dCtx.fillStyle = t === 4 ? '#38bdf8' : (t === 2 ? '#b91c1c' : (t === 3 ? '#d97706' : '#475569'));
+          dCtx.fillRect(mx0 + x * ms, my0 + y * ms, ms - 0.3, ms - 0.3);
         }
-        dCtx.fillStyle = '#ef4444';
-        for (const e of enemies) if (e.hp > 0) dCtx.fillRect(4 + e.x * ms, 4 + e.y * ms, 2.5, 2.5);
-        dCtx.fillStyle = '#22c55e'; dCtx.fillRect(4 + pl.x * ms, 4 + pl.y * ms, 3, 3);
+        // FOV Cone
+        const px = mx0 + pl.x * ms, py = my0 + pl.y * ms;
+        dCtx.fillStyle = 'rgba(34,197,94,0.22)';
+        dCtx.beginPath(); dCtx.moveTo(px, py);
+        dCtx.lineTo(px + Math.cos(pl.a - 0.58) * 14, py + Math.sin(pl.a - 0.58) * 14);
+        dCtx.lineTo(px + Math.cos(pl.a + 0.58) * 14, py + Math.sin(pl.a + 0.58) * 14);
+        dCtx.fill();
+        for (const pk of pickups) { dCtx.fillStyle = pk.kind === 'medkit' ? '#4ade80' : '#38bdf8'; dCtx.fillRect(mx0 + pk.x * ms - 1, my0 + pk.y * ms - 1, 2, 2); }
+        for (const e of enemies) if (e.hp > 0) { dCtx.fillStyle = e.kind === 'baron' ? '#e879f9' : '#ef4444'; dCtx.fillRect(mx0 + e.x * ms - 1.2, my0 + e.y * ms - 1.2, 2.5, 2.5); }
+        dCtx.fillStyle = '#4ade80'; dCtx.fillRect(px - 1.5, py - 1.5, 3, 3);
 
-        // Hurt flash & Game Over overlay
-        if (hurtFlash > 0) { dCtx.fillStyle = `rgba(220,38,38,${hurtFlash * 0.55})`; dCtx.fillRect(0, 0, W, H); }
+        // Overcharge indicator & Floating Banners
+        if (pl.overcharge > 0) {
+          dCtx.strokeStyle = `rgba(250,204,21,${0.35 + 0.25 * Math.sin(elapsed * 14)})`;
+          dCtx.lineWidth = 3; dCtx.strokeRect(1.5, 1.5, W - 3, VIEW_H - 3);
+        }
+        if (bannerTimer > 0) {
+          dCtx.font = 'bold 11px monospace'; dCtx.textAlign = 'center';
+          dCtx.fillStyle = 'rgba(0,0,0,0.65)'; dCtx.fillText(bannerText, W / 2 + 1, 29);
+          dCtx.fillStyle = bannerColor;        dCtx.fillText(bannerText, W / 2, 28);
+        }
+
+        // Screen Flashes
+        if (hurtFlash > 0)   { dCtx.fillStyle = `rgba(220,38,38,${hurtFlash * 0.55})`; dCtx.fillRect(0, 0, W, VIEW_H); }
+        if (pickupFlash > 0) { dCtx.fillStyle = `rgba(34,197,94,${pickupFlash * 0.35})`; dCtx.fillRect(0, 0, W, VIEW_H); }
+        if (bfgFlash > 0)    { dCtx.fillStyle = `rgba(74,222,128,${bfgFlash * 0.38})`; dCtx.fillRect(0, 0, W, VIEW_H); }
+
+        // 8. Classic 1993 DOOM Bottom Status Bar (32px) + Animated DOOMGUY Face
+        dCtx.fillStyle = '#27272a'; dCtx.fillRect(0, VIEW_H, W, H - VIEW_H);
+        dCtx.fillStyle = '#52525b'; dCtx.fillRect(0, VIEW_H, W, 1);
+        const panels = [[2, 54], [58, 56], [116, 26], [144, 32], [178, 54], [234, 84]];
+        for (const [px0, pw] of panels) {
+          dCtx.fillStyle = '#18181b'; dCtx.fillRect(px0, VIEW_H + 3, pw, 26);
+          dCtx.strokeStyle = '#3f3f46'; dCtx.strokeRect(px0 + 0.5, VIEW_H + 3.5, pw - 1, 25);
+        }
+        dCtx.textAlign = 'center';
+        // Ammo
+        dCtx.fillStyle = pl.weapon === 0 ? '#fbbf24' : '#38bdf8'; dCtx.font = 'bold 13px monospace';
+        dCtx.fillText(pl.weapon === 0 ? 'INF' : String(pl.cells), 29, VIEW_H + 18);
+        dCtx.fillStyle = '#94a3b8'; dCtx.font = '7px monospace'; dCtx.fillText(pl.weapon === 0 ? 'SHELLS' : 'CELLS', 29, VIEW_H + 26);
+        // Health
+        dCtx.fillStyle = pl.hp > 40 ? '#ef4444' : '#fde047'; dCtx.font = 'bold 13px monospace';
+        dCtx.fillText(`${pl.hp}%`, 86, VIEW_H + 18);
+        dCtx.fillStyle = '#94a3b8'; dCtx.font = '7px monospace'; dCtx.fillText('HEALTH', 86, VIEW_H + 26);
+        // Weapon slots 1/2/3
+        for (let i = 0; i < 3; i++) {
+          dCtx.fillStyle = pl.weapon === i ? '#fde047' : '#52525b';
+          dCtx.font = 'bold 8px monospace';
+          dCtx.fillText(String(i + 1), 129, VIEW_H + 11 + i * 8);
+        }
+        // Animated Pixel DOOMGUY Face (at x=144..176, y=VIEW_H+3..29)
+        const fx = 160, fy = VIEW_H + 16;
+        dCtx.fillStyle = pl.hp <= 0 ? '#7f1d1d' : '#f1c27d'; dCtx.fillRect(fx - 7, fy - 7, 14, 15);
+        dCtx.fillStyle = '#451a03'; dCtx.fillRect(fx - 7, fy - 9, 14, 4); // hair
+        if (pl.hp <= 50 && pl.hp > 0) { dCtx.fillStyle = '#dc2626'; dCtx.fillRect(fx - 6, fy + 1, 3, 2); } // bruise
         if (pl.hp <= 0) {
-          dCtx.fillStyle = 'rgba(127,29,29,0.68)'; dCtx.fillRect(0, 0, W, H);
-          dCtx.fillStyle = '#fff'; dCtx.font = 'bold 18px monospace'; dCtx.textAlign = 'center';
-          dCtx.fillText('YOU DIED — PRESS R', W / 2, H / 2);
+          dCtx.fillStyle = '#111'; dCtx.fillRect(fx - 5, fy - 3, 3, 2); dCtx.fillRect(fx + 2, fy - 3, 3, 2);
+        } else {
+          const ex = hurtFlash > 0.2 ? 0 : faceLook;
+          dCtx.fillStyle = pl.overcharge > 0 ? '#fde047' : '#fff';
+          dCtx.fillRect(fx - 5, fy - 3, 4, 2); dCtx.fillRect(fx + 1, fy - 3, 4, 2);
+          dCtx.fillStyle = pl.overcharge > 0 ? '#0ea5e9' : '#111';
+          dCtx.fillRect(fx - 4 + ex, fy - 3, 2, 2); dCtx.fillRect(fx + 2 + ex, fy - 3, 2, 2);
+        }
+        // Mouth (grin on kill, grimace on hurt)
+        dCtx.fillStyle = grinTimer > 0 ? '#fff' : '#7f1d1d';
+        dCtx.fillRect(fx - 4, fy + 3, 8, grinTimer > 0 || hurtFlash > 0.2 ? 3 : 1.5);
+        // Armor
+        dCtx.fillStyle = '#4ade80'; dCtx.font = 'bold 13px monospace';
+        dCtx.fillText(`${pl.armor}%`, 205, VIEW_H + 18);
+        dCtx.fillStyle = '#94a3b8'; dCtx.font = '7px monospace'; dCtx.fillText('ARMOR', 205, VIEW_H + 26);
+        // Score & Wave
+        dCtx.fillStyle = '#fbbf24'; dCtx.font = 'bold 10px monospace';
+        dCtx.fillText(`W${wave} · ${score}`, 276, VIEW_H + 15);
+        dCtx.fillStyle = '#cbd5e1'; dCtx.font = '7px monospace';
+        dCtx.fillText(`KILLS: ${kills}${combo >= 2 ? ' x' + combo : ''}`, 276, VIEW_H + 25);
+
+        // Game Over overlay
+        if (pl.hp <= 0) {
+          dCtx.fillStyle = 'rgba(127,29,29,0.72)'; dCtx.fillRect(0, 0, W, VIEW_H);
+          dCtx.fillStyle = '#fff'; dCtx.font = 'bold 17px monospace'; dCtx.textAlign = 'center';
+          dCtx.fillText('YOU DIED', W / 2, VIEW_H / 2 - 10);
+          dCtx.fillStyle = '#fde047'; dCtx.font = '10px monospace';
+          dCtx.fillText(`SCORE: ${score} · KILLS: ${kills} · WAVE ${wave}`, W / 2, VIEW_H / 2 + 8);
+          dCtx.fillStyle = '#fca5a5'; dCtx.fillText('PRESS [R] TO RESPAWN', W / 2, VIEW_H / 2 + 24);
         }
       }
 
       function doomLoop(ts) {
         if (!dOpen) return;
-        const dt = Math.min(0.05, (ts - dLastTs) / 1000);
+        const dt = Math.min(0.05, Math.max(0.001, (ts - dLastTs) / 1000));
         dLastTs = ts;
         updateDoom(dt);
         renderDoom();
@@ -743,35 +1633,74 @@
       }
 
       function openDoom() {
+        buildAssets();
         dOpen = true;
         doomModal.classList.add('open');
         if (!pl.x) resetDoom();
+        bootTimer = 0.42;
+        playSfx('breach');
         dLastTs = performance.now();
         dRaf = requestAnimationFrame(doomLoop);
       }
 
       function closeDoom() {
         dOpen = false;
+        mouseDown = false;
         doomModal.classList.remove('open');
         cancelAnimationFrame(dRaf);
+        if (document.pointerLockElement === doomCanvas) { try { document.exitPointerLock(); } catch (_) {} }
         for (const k in keys) keys[k] = false;
       }
 
-      $('btnDoom').onclick      = openDoom;
-      $('btnDoomClose').onclick = closeDoom;
-      $('btnDoomReset').onclick = resetDoom;
-      $('btnDoomSfx').onclick   = e => { dSfx = !dSfx; e.target.textContent = `SFX: ${dSfx ? 'ON' : 'OFF'}`; };
+      // Secret corner button + secret keyboard code ("doom" / "iddqd")
+      $('btnSecret').onclick    = e => { e.currentTarget.blur(); openDoom(); };
+      $('btnDoomClose').onclick = e => { e.currentTarget.blur(); closeDoom(); };
+      $('btnDoomReset').onclick = e => { e.currentTarget.blur(); resetDoom(); };
+      $('btnDoomSfx').onclick   = e => { e.currentTarget.blur(); dSfx = !dSfx; e.target.textContent = `SFX: ${dSfx ? 'ON' : 'OFF'}`; };
+      $('btnDoomBgm').onclick   = e => { e.currentTarget.blur(); dBgm = !dBgm; e.target.textContent = `BGM: ${dBgm ? 'ON' : 'OFF'}`; };
       $('btnDoomMag').onclick   = e => {
+        e.currentTarget.blur();
         dMagFire = !dMagFire;
-        e.target.textContent = `Magnet Fire: ${dMagFire ? 'ON' : 'OFF'}`;
+        e.target.textContent = `49E Magnet Fire: ${dMagFire ? 'ON' : 'OFF'}`;
         e.target.classList.toggle('btn-success', dMagFire);
       };
-      doomCanvas.onclick = () => { if (dOpen) shootDoom(); };
-      window.addEventListener('keydown', e => {
+
+      doomCanvas.addEventListener('mousedown', e => {
         if (!dOpen) return;
+        if (e.button === 2) { switchWeapon(pl.weapon + 1); return; }
+        if (document.pointerLockElement !== doomCanvas) { try { doomCanvas.requestPointerLock?.(); } catch (_) {} }
+        mouseDown = true;
+        fireWeapon(false);
+      });
+      doomCanvas.addEventListener('contextmenu', e => e.preventDefault());
+      doomCanvas.addEventListener('wheel', e => {
+        if (!dOpen) return;
+        e.preventDefault();
+        switchWeapon(pl.weapon + (e.deltaY > 0 ? 1 : -1));
+      }, { passive: false });
+      window.addEventListener('mouseup', () => { mouseDown = false; });
+      window.addEventListener('mousemove', e => {
+        if (dOpen && document.pointerLockElement === doomCanvas && pl.hp > 0) {
+          pl.a += e.movementX * 0.0026;
+        }
+      });
+
+      let cheatBuf = '';
+      window.addEventListener('keydown', e => {
+        if (!dOpen) {
+          if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+          if (e.key && e.key.length === 1) {
+            cheatBuf = (cheatBuf + e.key.toLowerCase()).slice(-6);
+            if (cheatBuf.endsWith('doom') || cheatBuf.endsWith('iddqd')) { cheatBuf = ''; openDoom(); }
+          }
+          return;
+        }
         if (e.code === 'Escape') { closeDoom(); return; }
         if (e.code === 'KeyR')   { resetDoom(); return; }
-        if (e.code === 'Space')  { e.preventDefault(); shootDoom(); return; }
+        if (e.code === 'Digit1') { switchWeapon(0); return; }
+        if (e.code === 'Digit2') { switchWeapon(1); return; }
+        if (e.code === 'Digit3') { switchWeapon(2); return; }
+        if (e.code === 'Space')  { e.preventDefault(); keys[e.code] = true; fireWeapon(false); return; }
         if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
         keys[e.code] = true;
       });
