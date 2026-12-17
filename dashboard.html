@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 Magnetic Levitation — PID & MQTT Dashboard (CLO 4)</title>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --idle: #64748b;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --grid-line: rgba(100, 116, 139, 0.16);
+      --code-bg: #0f172a;
+      --code-fg: #e2e8f0;
+    }
+
+    body.dark {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #263247;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --idle: #94a3b8;
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      --grid-line: rgba(148, 163, 184, 0.14);
+      --code-bg: #060a14;
+      --code-fg: #cbd5e1;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Noto Sans Thai", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 18px 20px 36px;
+    }
+
+    /* Header / Status Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .led {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--idle);
+      flex-shrink: 0;
+    }
+
+    .led.green { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .led.amber { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
+    .led.red   { background: var(--danger);  box-shadow: 0 0 10px var(--danger); }
+    .led.blue  { background: var(--primary); box-shadow: 0 0 8px var(--primary); }
+
+    .btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 9px;
+      transition: all 0.15s;
+    }
+
+    .btn:hover { filter: brightness(0.95); }
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); filter: none; }
+
+    .btn-success {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+    .btn-danger:hover { background: var(--danger-hover); filter: none; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    /* Core 3 Sensor/Actuator KPI Cards */
+    .kpi-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 780px) {
+      .kpi-grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .kpi-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 14px 14px 16px;
+    }
+
+    .kpi-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+    .gauge-svg {
+      width: 140px;
+      height: 78px;
+      overflow: visible;
+    }
+
+    .gauge-track {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 10;
+      stroke-linecap: round;
+    }
+
+    .gauge-fill {
+      fill: none;
+      stroke: var(--primary);
+      stroke-width: 10;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.15s ease-out, stroke 0.2s;
+    }
+
+    .kpi-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 1.65rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: -12px;
+    }
+
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .approx-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--warning);
+      background: rgba(217, 119, 6, 0.12);
+      border: 1px solid rgba(217, 119, 6, 0.32);
+    }
+
+    .unit-toggle {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface-alt);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .unit-btn {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      transition: all 0.15s;
+    }
+
+    .unit-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    /* Main Workspace: Left Chart + Right Control Card (Card #4) */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+      gap: 16px;
+      margin-bottom: 18px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 0.96rem;
+      font-weight: 700;
+    }
+
+    .chart-wrap-main {
+      position: relative;
+      height: 315px;
+      width: 100%;
+    }
+
+    .chart-wrap-sub {
+      position: relative;
+      height: 215px;
+      width: 100%;
+    }
+
+    /* Control Card */
+    .ctrl-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ctrl-group {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 14px;
+    }
+
+    .ctrl-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .ctrl-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mode-btn {
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .mode-btn.active-auto {
+      border-color: var(--success);
+      background: rgba(22, 163, 74, 0.12);
+      color: var(--success);
+    }
+
+    .mode-btn.active-manual {
+      border-color: var(--warning);
+      background: rgba(217, 119, 6, 0.14);
+      color: var(--warning);
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .safety-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-estop {
+      padding: 13px 12px;
+      font-size: 0.94rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      border-radius: 11px;
+      box-shadow: 0 3px 10px rgba(220, 38, 38, 0.26);
+    }
+
+    .btn-reset {
+      padding: 13px 12px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      border-radius: 11px;
+    }
+
+    .hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+
+    /* Collapsible Advanced Section */
+    details.adv-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    details.adv-panel > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      user-select: none;
+      background: var(--surface);
+      transition: background 0.15s;
+    }
+
+    details.adv-panel > summary::-webkit-details-marker { display: none; }
+    details.adv-panel > summary:hover { background: var(--surface-alt); }
+
+    .adv-summary-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .chevron {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      transition: transform 0.2s ease;
+      color: var(--muted);
+    }
+
+    details.adv-panel[open] .chevron {
+      transform: rotate(90deg);
+      color: var(--primary);
+    }
+
+    .adv-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .adv-badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .adv-body {
+      padding: 16px 18px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .adv-top-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(280px, 1.35fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .adv-top-grid { grid-template-columns: 1fr; }
+    }
+
+    .pid-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84rem;
+    }
+
+    .subcard {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      min-width: 0;
+    }
+
+    /* Log Console */
+    .log-box {
+      background: var(--code-bg);
+      color: var(--code-fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      border-radius: 10px;
+      padding: 10px 12px;
+      height: 195px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+    }
+
+    .log-entry {
+      display: flex;
+      gap: 8px;
+      padding: 2px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+      word-break: break-all;
+    }
+
+    .log-time { color: #94a3b8; flex-shrink: 0; }
+    .tag-rx  { color: #38bdf8; font-weight: 700; flex-shrink: 0; }
+    .tag-tx  { color: #fbbf24; font-weight: 700; flex-shrink: 0; }
+    .tag-sys { color: #4ade80; font-weight: 700; flex-shrink: 0; }
+    .tag-err { color: #f87171; font-weight: 700; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 1. Status Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <h1>ESP32 Magnetic Levitation — Control Dashboard</h1>
+        <p>wss://broker.emqx.io:8084/mqtt &middot; cmu/fri23/maglev/*</p>
+      </div>
+      <div class="status-strip">
+        <div class="pill" title="MQTT WebSocket Broker Connection">
+          <span id="brokerLed" class="led amber"></span>
+          <span id="brokerText">Broker: Connecting...</span>
+        </div>
+        <div class="pill" title="LWT Topic: cmu/fri23/maglev/status">
+          <span id="boardLed" class="led"></span>
+          <span id="boardText">Board: OFFLINE</span>
+        </div>
+        <div class="pill" title="ESP32 Safety State Machine">
+          <span id="stateLed" class="led"></span>
+          <span id="stateText">STATE: IDLE</span>
+        </div>
+        <div class="pill" title="Control Mode">
+          <span id="modeLed" class="led blue"></span>
+          <span id="modeText">MODE: AUTO</span>
+        </div>
+        <button id="btnReconnect" class="btn">Reconnect</button>
+        <button id="btnTheme" class="btn">Dark Mode</button>
+      </div>
+    </header>
+
+    <!-- 2. Core Sensor & Actuator KPI Cards (Cards 1–3) -->
+    <section class="kpi-grid-3">
+      <!-- Card 1: Levitation Gap (mm) -->
+      <div class="card kpi-card">
+        <div class="kpi-title">ระยะห่างใต้ขดลวด (LEVITATION GAP)</div>
+        <svg class="gauge-svg" viewBox="0 0 120 68">
+          <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
+          <path id="gStrength" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
+        </svg>
+        <div id="valStrength" class="kpi-value">&gt; 30 mm</div>
+        <div id="subStrength" class="kpi-sub">SP: 15.0 mm &middot; Str: --</div>
+        <span class="approx-badge">Approx &middot; รอ Calibrate จริง</span>
+      </div>
+
+      <!-- Card 2: 49E Hall Voltage -->
+      <div class="card kpi-card">
+        <div class="kpi-title">แรงดันเซนเซอร์ 49E (v_hall)</div>
+        <svg class="gauge-svg" viewBox="0 0 120 68">
+          <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
+          <path id="gVhall" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
+        </svg>
+        <div id="valVhall" class="kpi-value">0.00 V</div>
+        <div class="kpi-sub">GPIO 34 &middot; 0.00–3.30 V (Mid ~1.65 V)</div>
+      </div>
+
+      <!-- Card 3: PWM Power (%) -->
+      <div class="card kpi-card">
+        <div class="kpi-title">กำลังไฟขดลวด PWM (%)</div>
+        <svg class="gauge-svg" viewBox="0 0 120 68">
+          <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
+          <path id="gPwm" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
+        </svg>
+        <div id="valPwm" class="kpi-value">0.0%</div>
+        <div class="kpi-sub">GPIO 25 &middot; 20 kHz / 10-bit IRLZ44N</div>
+      </div>
+    </section>
+
+    <!-- 3. Main Chart + Primary Control Card (Card 4) -->
+    <section class="main-grid">
+      <!-- Main Real-Time Chart: Setpoint Gap vs Actual Gap (mm) / ADC toggle -->
+      <div class="card">
+        <div class="section-head">
+          <h2 id="mainChartTitle">กราฟเรียลไทม์: Setpoint Gap vs Actual Gap (mm, ย้อนหลัง 100 จุด)</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <div class="unit-toggle" role="group" aria-label="Chart unit toggle">
+              <button id="btnUnitMm" class="unit-btn active">หน่วย: mm (Gap)</button>
+              <button id="btnUnitAdc" class="unit-btn">หน่วย: ADC</button>
+            </div>
+            <button id="btnPause" class="btn">Pause</button>
+            <button id="btnClearData" class="btn">Clear</button>
+            <button id="btnExportCsv" class="btn btn-primary">Export CSV (<span id="csvCount">0</span>)</button>
+          </div>
+        </div>
+        <div class="chart-wrap-main">
+          <canvas id="chartStrength"></canvas>
+        </div>
+      </div>
+
+      <!-- Card 4: Main Control Panel -->
+      <div class="card">
+        <div class="section-head">
+          <h2>ควบคุมระบบ (AUTO / MANUAL &amp; Safety)</h2>
+          <span id="rxCounter" class="kpi-sub">Packets: 0</span>
+        </div>
+
+        <div class="ctrl-stack">
+          <!-- AUTO / MANUAL Toggle -->
+          <div class="ctrl-group">
+            <div class="ctrl-label-row">
+              <span>โหมดควบคุม</span>
+              <span id="ctrlModeBadge" class="ctrl-val">AUTO</span>
+            </div>
+            <div class="mode-switch">
+              <button id="btnModeAuto" class="mode-btn active-auto">AUTO (PID)</button>
+              <button id="btnModeManual" class="mode-btn">MANUAL (PWM)</button>
+            </div>
+          </div>
+
+          <!-- Setpoint Slider -->
+          <div class="ctrl-group">
+            <div class="ctrl-label-row">
+              <span>Setpoint (100–900)</span>
+              <span id="spSliderVal" class="ctrl-val">450 (15.0 mm)</span>
+            </div>
+            <div class="slider-row">
+              <input id="spSlider" type="range" min="100" max="900" step="5" value="450" />
+              <button id="btnSendSp" class="btn btn-primary">ส่ง SP</button>
+            </div>
+          </div>
+
+          <!-- Manual PWM Slider -->
+          <div class="ctrl-group">
+            <div class="ctrl-label-row">
+              <span>Manual PWM (0–100%)</span>
+              <span id="pwmSliderVal" class="ctrl-val">0%</span>
+            </div>
+            <div class="slider-row">
+              <input id="pwmSlider" type="range" min="0" max="100" step="1" value="0" />
+              <button id="btnSendPwm" class="btn btn-primary">ส่ง PWM</button>
+            </div>
+            <div class="hint">ใช้งานเมื่ออยู่ในโหมด MANUAL (รีเซ็ตเป็น 0% อัตโนมัติเมื่อเข้า MANUAL / STOP / Reset)</div>
+          </div>
+
+          <!-- Emergency STOP & Reset -->
+          <div class="ctrl-group">
+            <div class="safety-grid">
+              <button id="btnStop" class="btn btn-danger btn-estop">EMERGENCY STOP</button>
+              <button id="btnReset" class="btn btn-success btn-reset">Reset Fault</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Collapsible Advanced Section (Closed by Default) -->
+    <details id="advPanel" class="adv-panel">
+      <summary>
+        <div class="adv-summary-left">
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
+          </svg>
+          <span>Advanced / PID Tuning &amp; CLO Logs</span>
+        </div>
+        <div class="adv-badges">
+          <span id="badgeVin" class="adv-badge">v_in: -- V</span>
+          <span id="badgeLoop" class="adv-badge">loop_us: -- &micro;s</span>
+          <span class="adv-badge">PWM Chart &middot; PID Gains &middot; MQTT Log</span>
+        </div>
+      </summary>
+
+      <div class="adv-body">
+        <!-- Row A: v_in Gauge + loop_us Gauge + PID Tuning -->
+        <div class="adv-top-grid">
+          <div class="subcard kpi-card">
+            <div class="kpi-title">แรงดันไฟเข้า (v_in)</div>
+            <svg class="gauge-svg" viewBox="0 0 120 68">
+              <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
+              <path id="gVin" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
+            </svg>
+            <div id="valVin" class="kpi-value">0.0 V</div>
+            <div class="kpi-sub">GPIO 35 &middot; Divider 10k / 2.2k</div>
+          </div>
+
+          <div class="subcard kpi-card">
+            <div class="kpi-title">Core 1 Loop Time (loop_us)</div>
+            <svg class="gauge-svg" viewBox="0 0 120 68">
+              <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
+              <path id="gLoop" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
+            </svg>
+            <div id="valLoop" class="kpi-value">-- &micro;s</div>
+            <div id="subLoop" class="kpi-sub">Target: 1000 &micro;s (1 kHz)</div>
+          </div>
+
+          <div class="subcard" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <div class="ctrl-label-row" style="margin-bottom:10px;">
+                <span>ปรับจูนค่า PID (Kp / Ki / Kd)</span>
+                <span class="kpi-sub">cmd: pid</span>
+              </div>
+              <div class="pid-grid">
+                <div class="field">
+                  <label for="inKp">Kp</label>
+                  <input id="inKp" type="number" step="0.05" min="0" value="1.80" />
+                </div>
+                <div class="field">
+                  <label for="inKi">Ki</label>
+                  <input id="inKi" type="number" step="0.1" min="0" value="8.0" />
+                </div>
+                <div class="field">
+                  <label for="inKd">Kd</label>
+                  <input id="inKd" type="number" step="0.005" min="0" value="0.045" />
+                </div>
+              </div>
+            </div>
+            <div>
+              <button id="btnSendPid" class="btn btn-primary" style="width:100%;">ส่งค่า PID ({"cmd":"pid",...})</button>
+              <div class="hint">ค่าเริ่มต้นเฟิร์มแวร์: Kp=1.80, Ki=8.0, Kd=0.045</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row B: PWM Real-Time Chart -->
+        <div class="subcard">
+          <div class="section-head">
+            <h2>กราฟ PWM Duty Cycle Output (0–100%, ย้อนหลัง 100 จุด)</h2>
+            <span class="kpi-sub">บันทึกต่อเนื่องแม้อยู่ในสถานะพับเก็บ</span>
+          </div>
+          <div class="chart-wrap-sub">
+            <canvas id="chartPwm"></canvas>
+          </div>
+        </div>
+
+        <!-- Row C: MQTT JSON Log -->
+        <div class="subcard">
+          <div class="section-head">
+            <h2>MQTT JSON Log (รับ-ส่งล่าสุดพร้อมเวลา)</h2>
+            <button id="btnClearLog" class="btn">Clear Log</button>
+          </div>
+          <div id="logBox" class="log-box"></div>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    (() => {
+      // =====================================================================
+      // Calibration Table: Hall Strength (ADC counts) -> Levitation Gap (mm)
+      // แก้ไขตัวเลข str / gap_mm ด้านล่างหลังวัดเทียบด้วยเวอร์เนียร์กับบอร์ดจริงได้ทันที
+      // (เรียงจาก str มาก -> น้อย คือ ใกล้ขดลวด -> ไกลขดลวด)
+      // =====================================================================
+      const CALIBRATION_TABLE = [
+        { str: 1200, gap_mm: 5.0 },
+        { str: 800,  gap_mm: 10.0 },
+        { str: 450,  gap_mm: 15.0 },
+        { str: 250,  gap_mm: 20.0 },
+        { str: 130,  gap_mm: 25.0 },
+        { str: 70,   gap_mm: 30.0 }
+      ];
+
+      /**
+       * Piecewise Linear Interpolation: Strength (ADC) -> Levitation Gap (mm)
+       * - str > 1200 : clamp ที่ 5.0 mm (แม่เหล็กใกล้/ติดขดลวด)
+       * - str < 70   : คืนค่า null (ไม่มีแม่เหล็กในระยะ / "> 30 mm")
+       */
+      function strengthToGapMm(str) {
+        if (typeof str !== 'number' || Number.isNaN(str)) return null;
+        if (str > CALIBRATION_TABLE[0].str) return CALIBRATION_TABLE[0].gap_mm;
+        const last = CALIBRATION_TABLE[CALIBRATION_TABLE.length - 1];
+        if (str < last.str) return null;
+
+        for (let i = 0; i < CALIBRATION_TABLE.length - 1; i++) {
+          const hi = CALIBRATION_TABLE[i];
+          const lo = CALIBRATION_TABLE[i + 1];
+          if (str <= hi.str && str >= lo.str) {
+            const t = (hi.str - str) / (hi.str - lo.str);
+            return hi.gap_mm + t * (lo.gap_mm - hi.gap_mm);
+          }
+        }
+        return last.gap_mm;
+      }
+
+      // =====================================================================
+      // MQTT Configuration (Matches maglev_pid.ino)
+      // =====================================================================
+      const BROKER_URL      = 'wss://broker.emqx.io:8084/mqtt';
+      const TOPIC_TELEMETRY = 'cmu/fri23/maglev/telemetry';
+      const TOPIC_CMD       = 'cmu/fri23/maglev/cmd';
+      const TOPIC_STATUS    = 'cmu/fri23/maglev/status';
+      const MAX_CHART_PTS   = 100;
+      const GAUGE_ARC_LEN   = 144.5;
+
+      let client = null;
+      let paused = false;
+      let rxPackets = 0;
+      let chartUnit = 'mm'; // 'mm' (default) | 'adc'
+      const csvRows = [];
+      const logEntries = [];
+
+      // =====================================================================
+      // Helpers: Time, Gauges, Logging
+      // =====================================================================
+      function nowTimeStr() {
+        const d = new Date();
+        return d.toLocaleTimeString('th-TH', { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function addLog(kind, topic, msg) {
+        const box = document.getElementById('logBox');
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        const tagClass = kind === 'RX' ? 'tag-rx' : (kind === 'TX' ? 'tag-tx' : (kind === 'ERR' ? 'tag-err' : 'tag-sys'));
+        entry.innerHTML = `<span class="log-time">[${nowTimeStr()}]</span><span class="${tagClass}">[${kind}]</span><span>${topic ? topic + ' &rarr; ' : ''}${escapeHtml(msg)}</span>`;
+        box.appendChild(entry);
+        logEntries.push(entry);
+        if (logEntries.length > 150) {
+          const old = logEntries.shift();
+          if (old && old.parentNode) old.parentNode.removeChild(old);
+        }
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function setGauge(elId, value, minVal, maxVal, colorCss) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        const frac = Math.max(0, Math.min(1, (value - minVal) / (maxVal - minVal)));
+        el.style.strokeDashoffset = (GAUGE_ARC_LEN * (1 - frac)).toFixed(2);
+        if (colorCss) el.style.stroke = colorCss;
+      }
+
+      function cssVar(name) {
+        return getComputedStyle(document.body).getPropertyValue(name).trim();
+      }
+
+      // =====================================================================
+      // Chart.js Initialization (1 Main Chart [mm/ADC] + 1 Advanced PWM Chart)
+      // =====================================================================
+      const labels = [];
+      const dataSp = [];
+      const dataStr = [];
+      const dataSpGap = [];
+      const dataActualGap = [];
+      const dataPwm = [];
+
+      function buildChartOptions(yMin, yMax, yTitle) {
+        const gridColor = cssVar('--grid-line');
+        const muted = cssVar('--muted');
+        return {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              labels: { color: muted, boxWidth: 12, font: { size: 12 } }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: muted, maxTicksLimit: 8, font: { size: 11 } },
+              grid: { color: gridColor }
+            },
+            y: {
+              min: yMin,
+              max: yMax,
+              title: { display: true, text: yTitle, color: muted, font: { size: 11 } },
+              ticks: { color: muted, font: { size: 11 } },
+              grid: { color: gridColor }
+            }
+          }
+        };
+      }
+
+      const chartStrength = new Chart(document.getElementById('chartStrength'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Setpoint Gap (mm)',
+              data: dataSpGap,
+              borderColor: '#2563eb',
+              borderDash: [6, 4],
+              borderWidth: 2,
+              pointRadius: 0,
+              spanGaps: false,
+              tension: 0.1
+            },
+            {
+              label: 'Actual Gap (mm)',
+              data: dataActualGap,
+              borderColor: '#16a34a',
+              backgroundColor: 'rgba(22, 163, 74, 0.12)',
+              borderWidth: 2.2,
+              pointRadius: 0,
+              fill: true,
+              spanGaps: false,
+              tension: 0.15
+            }
+          ]
+        },
+        options: buildChartOptions(0, 35, 'Gap (mm)')
+      });
+
+      function setChartUnit(unit) {
+        chartUnit = unit;
+        const btnMm = document.getElementById('btnUnitMm');
+        const btnAdc = document.getElementById('btnUnitAdc');
+        const titleEl = document.getElementById('mainChartTitle');
+
+        if (unit === 'mm') {
+          btnMm.classList.add('active');
+          btnAdc.classList.remove('active');
+          titleEl.textContent = 'กราฟเรียลไทม์: Setpoint Gap vs Actual Gap (mm, ย้อนหลัง 100 จุด)';
+          chartStrength.data.datasets[0].label = 'Setpoint Gap (mm)';
+          chartStrength.data.datasets[0].data  = dataSpGap;
+          chartStrength.data.datasets[1].label = 'Actual Gap (mm)';
+          chartStrength.data.datasets[1].data  = dataActualGap;
+          chartStrength.options.scales.y.min   = 0;
+          chartStrength.options.scales.y.max   = 35;
+          chartStrength.options.scales.y.title.text = 'Gap (mm)';
+        } else {
+          btnAdc.classList.add('active');
+          btnMm.classList.remove('active');
+          titleEl.textContent = 'กราฟเรียลไทม์: Setpoint vs Hall Strength (ADC, ย้อนหลัง 100 จุด)';
+          chartStrength.data.datasets[0].label = 'Setpoint (ADC)';
+          chartStrength.data.datasets[0].data  = dataSp;
+          chartStrength.data.datasets[1].label = 'Strength (ADC)';
+          chartStrength.data.datasets[1].data  = dataStr;
+          chartStrength.options.scales.y.min   = -100;
+          chartStrength.options.scales.y.max   = 1300;
+          chartStrength.options.scales.y.title.text = 'ADC Counts';
+        }
+        chartStrength.update('none');
+      }
+
+      const chartPwm = new Chart(document.getElementById('chartPwm'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'PWM Output (%)',
+              data: dataPwm,
+              borderColor: '#d97706',
+              backgroundColor: 'rgba(217, 119, 6, 0.18)',
+              borderWidth: 2.2,
+              pointRadius: 0,
+              fill: true,
+              tension: 0.15
+            }
+          ]
+        },
+        options: buildChartOptions(0, 100, 'Duty (%)')
+      });
+
+      function refreshChartTheme() {
+        const gridColor = cssVar('--grid-line');
+        const muted = cssVar('--muted');
+        [chartStrength, chartPwm].forEach(ch => {
+          ch.options.plugins.legend.labels.color = muted;
+          ch.options.scales.x.ticks.color = muted;
+          ch.options.scales.x.grid.color = gridColor;
+          ch.options.scales.y.ticks.color = muted;
+          ch.options.scales.y.grid.color = gridColor;
+          ch.options.scales.y.title.color = muted;
+          ch.update('none');
+        });
+      }
+
+      // Ensure PWM Chart resizes cleanly whenever the Advanced drawer is opened
+      const advPanel = document.getElementById('advPanel');
+      advPanel.addEventListener('toggle', () => {
+        if (advPanel.open) {
+          requestAnimationFrame(() => {
+            chartPwm.resize();
+            chartPwm.update('none');
+            const box = document.getElementById('logBox');
+            box.scrollTop = box.scrollHeight;
+          });
+        }
+      });
+
+      // =====================================================================
+      // Telemetry & Status UI Updates
+      // =====================================================================
+      function updateBoardStatus(statusStr) {
+        const s = String(statusStr).trim().toLowerCase();
+        const led = document.getElementById('boardLed');
+        const txt = document.getElementById('boardText');
+        if (s === 'online') {
+          led.className = 'led green';
+          txt.textContent = 'Board: ONLINE';
+        } else {
+          led.className = 'led red';
+          txt.textContent = 'Board: OFFLINE';
+        }
+      }
+
+      function updateModeUI(modeStr) {
+        const m = String(modeStr).toUpperCase();
+        const btnAuto = document.getElementById('btnModeAuto');
+        const btnMan = document.getElementById('btnModeManual');
+        document.getElementById('modeText').textContent = `MODE: ${m}`;
+        document.getElementById('ctrlModeBadge').textContent = m;
+        document.getElementById('modeLed').className = (m === 'MANUAL') ? 'led amber' : 'led blue';
+        btnAuto.className = 'mode-btn' + (m === 'AUTO' ? ' active-auto' : '');
+        btnMan.className  = 'mode-btn' + (m === 'MANUAL' ? ' active-manual' : '');
+      }
+
+      function updateTelemetryUI(d) {
+        const sp     = Number(d.sp ?? 0);
+        const str    = Number(d.str ?? 0);
+        const pwm    = Number(d.pwm ?? 0);
+        const vHall  = Number(d.v_hall ?? 0);
+        const vIn    = Number(d.v_in ?? 0);
+        const state  = String(d.state ?? 'IDLE').toUpperCase();
+        const mode   = String(d.mode ?? 'AUTO').toUpperCase();
+        const loopUs = Number(d.loop_us ?? 0);
+
+        // State LED
+        const stateLed = document.getElementById('stateLed');
+        document.getElementById('stateText').textContent = `STATE: ${state}`;
+        if (state === 'LEVITATING') stateLed.className = 'led green';
+        else if (state === 'FAULT') stateLed.className = 'led red';
+        else stateLed.className = 'led amber';
+
+        updateModeUI(mode);
+
+        // Convert Hall Strength (str) & Setpoint (sp) -> Levitation Gap (mm)
+        const gapMm   = strengthToGapMm(str);
+        const spGapMm = strengthToGapMm(sp);
+
+        // Main KPI Card 1: Levitation Gap (mm)
+        const spGapText = spGapMm !== null ? `${spGapMm.toFixed(1)} mm` : '> 30 mm';
+        if (gapMm !== null) {
+          document.getElementById('valStrength').textContent = `${gapMm.toFixed(1)} mm`;
+          const gapColor = str > 1200 ? 'var(--danger)' : (str >= 130 ? 'var(--success)' : 'var(--warning)');
+          setGauge('gStrength', gapMm, 0, 35, gapColor);
+        } else {
+          document.getElementById('valStrength').textContent = '> 30 mm';
+          setGauge('gStrength', 35, 0, 35, 'var(--idle)');
+        }
+        document.getElementById('subStrength').textContent = `SP: ${spGapText} · Str: ${str.toFixed(0)}`;
+
+        document.getElementById('valVhall').textContent = `${vHall.toFixed(2)} V`;
+        setGauge('gVhall', vHall, 0, 3.3, '#0ea5e9');
+
+        document.getElementById('valPwm').textContent = `${pwm.toFixed(1)}%`;
+        setGauge('gPwm', pwm, 0, 100, 'var(--warning)');
+
+        // Advanced KPI Cards + Summary Badges
+        document.getElementById('valVin').textContent = `${vIn.toFixed(1)} V`;
+        document.getElementById('badgeVin').textContent = `v_in: ${vIn.toFixed(1)} V`;
+        const vinColor = (vIn >= 10.5 && vIn <= 13.5) ? 'var(--success)' : 'var(--warning)';
+        setGauge('gVin', vIn, 0, 15.0, vinColor);
+
+        document.getElementById('valLoop').textContent = `${loopUs} µs`;
+        document.getElementById('badgeLoop').textContent = `loop_us: ${loopUs} µs`;
+        const loopOk = loopUs >= 900 && loopUs <= 1150;
+        document.getElementById('subLoop').textContent = loopOk ? '1000 Hz OK (Non-blocking)' : 'Jitter detected';
+        setGauge('gLoop', loopUs, 0, 2000, loopOk ? 'var(--success)' : 'var(--danger)');
+
+        if (!paused) {
+          const tsIso = new Date().toISOString();
+          const tShort = nowTimeStr().slice(0, 8);
+          const spGapCsv = spGapMm !== null ? spGapMm.toFixed(2) : '';
+          const gapCsv   = gapMm !== null ? gapMm.toFixed(2) : '';
+          csvRows.push([tsIso, sp, str, spGapCsv, gapCsv, pwm, vHall, vIn, state, mode, loopUs]);
+          document.getElementById('csvCount').textContent = String(csvRows.length);
+
+          labels.push(tShort);
+          dataSp.push(sp);
+          dataStr.push(Math.max(-100, Math.min(1300, str)));
+          dataSpGap.push(spGapMm !== null ? Number(spGapMm.toFixed(2)) : null);
+          dataActualGap.push(gapMm !== null ? Number(gapMm.toFixed(2)) : null);
+          dataPwm.push(pwm);
+
+          if (labels.length > MAX_CHART_PTS) {
+            labels.shift();
+            dataSp.shift();
+            dataStr.shift();
+            dataSpGap.shift();
+            dataActualGap.shift();
+            dataPwm.shift();
+          }
+
+          chartStrength.update('none');
+          if (advPanel.open) {
+            chartPwm.update('none');
+          }
+        }
+
+        rxPackets += 1;
+        document.getElementById('rxCounter').textContent = `Packets: ${rxPackets}`;
+      }
+
+      // =====================================================================
+      // MQTT Connect & Publish Helpers
+      // =====================================================================
+      function connectMqtt() {
+        if (client) {
+          try { client.end(true); } catch (_) {}
+          client = null;
+        }
+
+        const clientId = 'web-maglev-dash-' + Math.random().toString(16).slice(2, 8);
+        document.getElementById('brokerLed').className = 'led amber';
+        document.getElementById('brokerText').textContent = 'Broker: Connecting...';
+        addLog('SYS', '', `Connecting to ${BROKER_URL} as ${clientId}...`);
+
+        client = mqtt.connect(BROKER_URL, {
+          clientId,
+          clean: true,
+          connectTimeout: 8000,
+          reconnectPeriod: 3000
+        });
+
+        client.on('connect', () => {
+          document.getElementById('brokerLed').className = 'led green';
+          document.getElementById('brokerText').textContent = 'Broker: Connected';
+          addLog('SYS', '', 'Connected to broker.emqx.io (WSS 8084)');
+          client.subscribe([TOPIC_STATUS, TOPIC_TELEMETRY], (err) => {
+            if (err) {
+              addLog('ERR', '', `Subscribe failed: ${err.message}`);
+            } else {
+              addLog('SYS', '', `Subscribed: ${TOPIC_STATUS}, ${TOPIC_TELEMETRY}`);
+            }
+          });
+        });
+
+        client.on('reconnect', () => {
+          document.getElementById('brokerLed').className = 'led amber';
+          document.getElementById('brokerText').textContent = 'Broker: Reconnecting...';
+        });
+
+        client.on('close', () => {
+          document.getElementById('brokerLed').className = 'led red';
+          document.getElementById('brokerText').textContent = 'Broker: Disconnected';
+        });
+
+        client.on('error', (err) => {
+          addLog('ERR', '', `MQTT Error: ${err.message}`);
+        });
+
+        client.on('message', (topic, payloadBuf) => {
+          const text = payloadBuf.toString();
+          if (topic === TOPIC_STATUS) {
+            updateBoardStatus(text);
+            addLog('RX', topic, text);
+          } else if (topic === TOPIC_TELEMETRY) {
+            try {
+              const obj = JSON.parse(text);
+              updateTelemetryUI(obj);
+              addLog('RX', topic, text);
+            } catch (e) {
+              addLog('ERR', topic, `Invalid JSON: ${text}`);
+            }
+          }
+        });
+      }
+
+      function publishCmd(obj) {
+        const json = JSON.stringify(obj);
+        if (!client || !client.connected) {
+          addLog('ERR', TOPIC_CMD, `Not connected — cannot send ${json}`);
+          return;
+        }
+        client.publish(TOPIC_CMD, json, { qos: 0, retain: false }, (err) => {
+          if (err) addLog('ERR', TOPIC_CMD, `Publish failed: ${err.message}`);
+          else addLog('TX', TOPIC_CMD, json);
+        });
+      }
+
+      function resetManualSliderUI() {
+        pwmSlider.value = '0';
+        document.getElementById('pwmSliderVal').textContent = '0%';
+      }
+
+      // =====================================================================
+      // Control Event Listeners
+      // =====================================================================
+      const spSlider = document.getElementById('spSlider');
+      function updateSpSliderLabel() {
+        const val = Number(spSlider.value);
+        const gap = strengthToGapMm(val);
+        const gapStr = gap !== null ? `${gap.toFixed(1)} mm` : '> 30 mm';
+        document.getElementById('spSliderVal').textContent = `${val} (${gapStr})`;
+      }
+      spSlider.addEventListener('input', updateSpSliderLabel);
+      spSlider.addEventListener('change', () => {
+        publishCmd({ cmd: 'set_sp', val: Number(spSlider.value) });
+      });
+      document.getElementById('btnSendSp').addEventListener('click', () => {
+        publishCmd({ cmd: 'set_sp', val: Number(spSlider.value) });
+      });
+      updateSpSliderLabel();
+
+      document.getElementById('btnUnitMm').addEventListener('click', () => setChartUnit('mm'));
+      document.getElementById('btnUnitAdc').addEventListener('click', () => setChartUnit('adc'));
+
+      const pwmSlider = document.getElementById('pwmSlider');
+      pwmSlider.addEventListener('input', () => {
+        document.getElementById('pwmSliderVal').textContent = `${pwmSlider.value}%`;
+      });
+      pwmSlider.addEventListener('change', () => {
+        publishCmd({ cmd: 'pwm', val: Number(pwmSlider.value) });
+      });
+      document.getElementById('btnSendPwm').addEventListener('click', () => {
+        publishCmd({ cmd: 'pwm', val: Number(pwmSlider.value) });
+      });
+
+      document.getElementById('btnModeAuto').addEventListener('click', () => {
+        publishCmd({ cmd: 'mode', val: 'AUTO' });
+      });
+      document.getElementById('btnModeManual').addEventListener('click', () => {
+        resetManualSliderUI();
+        publishCmd({ cmd: 'mode', val: 'MANUAL' });
+      });
+
+      document.getElementById('btnSendPid').addEventListener('click', () => {
+        const kp = parseFloat(document.getElementById('inKp').value);
+        const ki = parseFloat(document.getElementById('inKi').value);
+        const kd = parseFloat(document.getElementById('inKd').value);
+        if ([kp, ki, kd].some(v => Number.isNaN(v) || v < 0)) {
+          addLog('ERR', '', 'PID gains must be non-negative numbers');
+          return;
+        }
+        publishCmd({ cmd: 'pid', kp, ki, kd });
+      });
+
+      document.getElementById('btnStop').addEventListener('click', () => {
+        resetManualSliderUI();
+        publishCmd({ cmd: 'stop' });
+      });
+      document.getElementById('btnReset').addEventListener('click', () => {
+        resetManualSliderUI();
+        publishCmd({ cmd: 'reset' });
+      });
+
+      // Utility Buttons
+      document.getElementById('btnReconnect').addEventListener('click', connectMqtt);
+
+      document.getElementById('btnTheme').addEventListener('click', () => {
+        document.body.classList.toggle('dark');
+        document.getElementById('btnTheme').textContent = document.body.classList.contains('dark') ? 'Light Mode' : 'Dark Mode';
+        refreshChartTheme();
+      });
+
+      document.getElementById('btnPause').addEventListener('click', () => {
+        paused = !paused;
+        document.getElementById('btnPause').textContent = paused ? 'Resume' : 'Pause';
+      });
+
+      document.getElementById('btnClearData').addEventListener('click', () => {
+        labels.length = 0;
+        dataSp.length = 0;
+        dataStr.length = 0;
+        dataSpGap.length = 0;
+        dataActualGap.length = 0;
+        dataPwm.length = 0;
+        csvRows.length = 0;
+        document.getElementById('csvCount').textContent = '0';
+        chartStrength.update('none');
+        chartPwm.update('none');
+      });
+
+      document.getElementById('btnClearLog').addEventListener('click', () => {
+        logEntries.length = 0;
+        document.getElementById('logBox').innerHTML = '';
+      });
+
+      document.getElementById('btnExportCsv').addEventListener('click', () => {
+        if (csvRows.length === 0) {
+          addLog('SYS', '', 'No telemetry rows recorded yet to export');
+          return;
+        }
+        const header = 'timestamp,sp,str,sp_gap_mm,gap_mm,pwm_pct,v_hall,v_in,state,mode,loop_us\n';
+        const body = csvRows.map(r => r.join(',')).join('\n');
+        const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        a.href = url;
+        a.download = `maglev_telemetry_${stamp}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        addLog('SYS', '', `Exported ${csvRows.length} rows to CSV`);
+      });
+
+      // Start connection immediately on page load
+      connectMqtt();
+    })();
+  </script>
+</body>
+</html>
