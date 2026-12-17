@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ESP32 Magnetic Levitation — Dual-Core PID & MQTT Dashboard (CLO 4)</title>
+  <title>ESP32 Magnetic Levitation — PID & MQTT Dashboard (CLO 4)</title>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
@@ -59,9 +59,9 @@
     }
 
     .container {
-      max-width: 1360px;
+      max-width: 1240px;
       margin: 0 auto;
-      padding: 18px 20px 32px;
+      padding: 18px 20px 36px;
     }
 
     /* Header / Status Bar */
@@ -81,7 +81,7 @@
 
     .brand h1 {
       margin: 0;
-      font-size: 1.18rem;
+      font-size: 1.15rem;
       font-weight: 700;
       letter-spacing: -0.01em;
     }
@@ -97,7 +97,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
 
     .pill {
@@ -120,10 +120,10 @@
       flex-shrink: 0;
     }
 
-    .led.green  { background: var(--success); box-shadow: 0 0 8px var(--success); }
-    .led.amber  { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
-    .led.red    { background: var(--danger);  box-shadow: 0 0 10px var(--danger); }
-    .led.blue   { background: var(--primary); box-shadow: 0 0 8px var(--primary); }
+    .led.green { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .led.amber { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
+    .led.red   { background: var(--danger);  box-shadow: 0 0 10px var(--danger); }
+    .led.blue  { background: var(--primary); box-shadow: 0 0 8px var(--primary); }
 
     .btn {
       cursor: pointer;
@@ -160,28 +160,25 @@
     }
     .btn-danger:hover { background: var(--danger-hover); filter: none; }
 
-    /* KPI + Gauge Grid */
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    @media (max-width: 1150px) {
-      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    }
-    @media (max-width: 640px) {
-      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 14px 16px;
+      padding: 16px 18px;
       box-shadow: var(--shadow);
       min-width: 0;
+    }
+
+    /* Core 3 Sensor/Actuator KPI Cards */
+    .kpi-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 780px) {
+      .kpi-grid-3 { grid-template-columns: 1fr; }
     }
 
     .kpi-card {
@@ -189,21 +186,21 @@
       flex-direction: column;
       align-items: center;
       text-align: center;
-      padding: 12px 10px 14px;
+      padding: 14px 14px 16px;
     }
 
     .kpi-title {
-      font-size: 0.76rem;
-      font-weight: 600;
+      font-size: 0.78rem;
+      font-weight: 700;
       color: var(--muted);
       text-transform: uppercase;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
       margin-bottom: 4px;
     }
 
     .gauge-svg {
-      width: 124px;
-      height: 70px;
+      width: 140px;
+      height: 78px;
       overflow: visible;
     }
 
@@ -224,28 +221,29 @@
 
     .kpi-value {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 1.45rem;
+      font-size: 1.65rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
-      margin-top: -10px;
+      margin-top: -12px;
     }
 
     .kpi-sub {
-      font-size: 0.74rem;
+      font-size: 0.78rem;
       color: var(--muted);
-      margin-top: 2px;
+      margin-top: 4px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
-    /* Main Workspace Grid */
+    /* Main Workspace: Left Chart + Right Control Card (Card #4) */
     .main-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+      grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
       gap: 16px;
-      margin-bottom: 16px;
+      margin-bottom: 18px;
+      align-items: stretch;
     }
 
-    @media (max-width: 980px) {
+    @media (max-width: 960px) {
       .main-grid { grid-template-columns: 1fr; }
     }
 
@@ -264,24 +262,23 @@
       font-weight: 700;
     }
 
-    .charts-col {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      min-width: 0;
-    }
-
-    .chart-wrap {
+    .chart-wrap-main {
       position: relative;
-      height: 225px;
+      height: 315px;
       width: 100%;
     }
 
-    /* Control Panel */
+    .chart-wrap-sub {
+      position: relative;
+      height: 215px;
+      width: 100%;
+    }
+
+    /* Control Card */
     .ctrl-stack {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
 
     .ctrl-group {
@@ -348,6 +345,115 @@
       cursor: pointer;
     }
 
+    .safety-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-estop {
+      padding: 13px 12px;
+      font-size: 0.94rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      border-radius: 11px;
+      box-shadow: 0 3px 10px rgba(220, 38, 38, 0.26);
+    }
+
+    .btn-reset {
+      padding: 13px 12px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      border-radius: 11px;
+    }
+
+    .hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+
+    /* Collapsible Advanced Section */
+    details.adv-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    details.adv-panel > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      user-select: none;
+      background: var(--surface);
+      transition: background 0.15s;
+    }
+
+    details.adv-panel > summary::-webkit-details-marker { display: none; }
+    details.adv-panel > summary:hover { background: var(--surface-alt); }
+
+    .adv-summary-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .chevron {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      transition: transform 0.2s ease;
+      color: var(--muted);
+    }
+
+    details.adv-panel[open] .chevron {
+      transform: rotate(90deg);
+      color: var(--primary);
+    }
+
+    .adv-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .adv-badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .adv-body {
+      padding: 16px 18px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .adv-top-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(280px, 1.35fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 960px) {
+      .adv-top-grid { grid-template-columns: 1fr; }
+    }
+
     .pid-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -374,32 +480,12 @@
       font-size: 0.84rem;
     }
 
-    .safety-grid {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 10px;
-    }
-
-    .btn-estop {
-      padding: 14px 12px;
-      font-size: 0.96rem;
-      font-weight: 800;
-      letter-spacing: 0.03em;
-      border-radius: 11px;
-      box-shadow: 0 3px 10px rgba(220, 38, 38, 0.28);
-    }
-
-    .btn-reset {
-      padding: 14px 12px;
-      font-size: 0.88rem;
-      font-weight: 700;
-      border-radius: 11px;
-    }
-
-    .hint {
-      font-size: 0.74rem;
-      color: var(--muted);
-      margin-top: 6px;
+    .subcard {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      min-width: 0;
     }
 
     /* Log Console */
@@ -410,7 +496,7 @@
       font-size: 0.78rem;
       border-radius: 10px;
       padding: 10px 12px;
-      height: 190px;
+      height: 195px;
       overflow-y: auto;
       border: 1px solid var(--border);
     }
@@ -424,19 +510,19 @@
     }
 
     .log-time { color: #94a3b8; flex-shrink: 0; }
-    .tag-rx { color: #38bdf8; font-weight: 700; flex-shrink: 0; }
-    .tag-tx { color: #fbbf24; font-weight: 700; flex-shrink: 0; }
+    .tag-rx  { color: #38bdf8; font-weight: 700; flex-shrink: 0; }
+    .tag-tx  { color: #fbbf24; font-weight: 700; flex-shrink: 0; }
     .tag-sys { color: #4ade80; font-weight: 700; flex-shrink: 0; }
     .tag-err { color: #f87171; font-weight: 700; flex-shrink: 0; }
   </style>
 </head>
 <body>
   <div class="container">
-    <!-- Header & Status Bar -->
+    <!-- 1. Status Bar -->
     <header class="topbar">
       <div class="brand">
-        <h1>ESP32 Magnetic Levitation — PID &amp; MQTT Dashboard (CLO 4)</h1>
-        <p>Broker: wss://broker.emqx.io:8084/mqtt | Topic: cmu/fri23/maglev/*</p>
+        <h1>ESP32 Magnetic Levitation — Control Dashboard</h1>
+        <p>wss://broker.emqx.io:8084/mqtt &middot; cmu/fri23/maglev/*</p>
       </div>
       <div class="status-strip">
         <div class="pill" title="MQTT WebSocket Broker Connection">
@@ -460,120 +546,76 @@
       </div>
     </header>
 
-    <!-- KPI Cards with Gauges -->
-    <section class="kpi-grid">
-      <!-- Strength -->
+    <!-- 2. Core Sensor & Actuator KPI Cards (Cards 1–3) -->
+    <section class="kpi-grid-3">
+      <!-- Card 1: Strength vs Setpoint -->
       <div class="card kpi-card">
-        <div class="kpi-title">Hall Strength</div>
+        <div class="kpi-title">Hall Strength (เทียบ Setpoint)</div>
         <svg class="gauge-svg" viewBox="0 0 120 68">
           <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
           <path id="gStrength" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
         </svg>
         <div id="valStrength" class="kpi-value">--</div>
-        <div id="subStrength" class="kpi-sub">Enter &ge;130 | Exit &lt;70</div>
+        <div id="subStrength" class="kpi-sub">SP: 450.0 &middot; Err: --</div>
       </div>
 
-      <!-- Setpoint -->
+      <!-- Card 2: 49E Hall Voltage -->
       <div class="card kpi-card">
-        <div class="kpi-title">Setpoint (SP)</div>
-        <svg class="gauge-svg" viewBox="0 0 120 68">
-          <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
-          <path id="gSetpoint" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
-        </svg>
-        <div id="valSetpoint" class="kpi-value">450.0</div>
-        <div id="subError" class="kpi-sub">Error: --</div>
-      </div>
-
-      <!-- PWM % -->
-      <div class="card kpi-card">
-        <div class="kpi-title">PWM Duty (%)</div>
-        <svg class="gauge-svg" viewBox="0 0 120 68">
-          <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
-          <path id="gPwm" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
-        </svg>
-        <div id="valPwm" class="kpi-value">0.0%</div>
-        <div id="subPwm" class="kpi-sub">20 kHz / 10-bit</div>
-      </div>
-
-      <!-- Hall Voltage -->
-      <div class="card kpi-card">
-        <div class="kpi-title">49E Hall (v_hall)</div>
+        <div class="kpi-title">แรงดันเซนเซอร์ 49E (v_hall)</div>
         <svg class="gauge-svg" viewBox="0 0 120 68">
           <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
           <path id="gVhall" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
         </svg>
         <div id="valVhall" class="kpi-value">0.00 V</div>
-        <div class="kpi-sub">GPIO 34 (0–3.3 V)</div>
+        <div class="kpi-sub">GPIO 34 &middot; 0.00–3.30 V (Mid ~1.65 V)</div>
       </div>
 
-      <!-- Supply Voltage 12V -->
+      <!-- Card 3: PWM Power (%) -->
       <div class="card kpi-card">
-        <div class="kpi-title">Supply (v_in)</div>
+        <div class="kpi-title">กำลังไฟขดลวด PWM (%)</div>
         <svg class="gauge-svg" viewBox="0 0 120 68">
           <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
-          <path id="gVin" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
+          <path id="gPwm" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
         </svg>
-        <div id="valVin" class="kpi-value">0.0 V</div>
-        <div class="kpi-sub">GPIO 35 (10k/2.2k)</div>
-      </div>
-
-      <!-- Core 1 Loop Time -->
-      <div class="card kpi-card">
-        <div class="kpi-title">Core 1 Loop Time</div>
-        <svg class="gauge-svg" viewBox="0 0 120 68">
-          <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
-          <path id="gLoop" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
-        </svg>
-        <div id="valLoop" class="kpi-value">-- &micro;s</div>
-        <div id="subLoop" class="kpi-sub">Target: 1000 &micro;s (1 kHz)</div>
+        <div id="valPwm" class="kpi-value">0.0%</div>
+        <div class="kpi-sub">GPIO 25 &middot; 20 kHz / 10-bit IRLZ44N</div>
       </div>
     </section>
 
-    <!-- Main Section: Charts + Controls -->
+    <!-- 3. Main Chart + Primary Control Card (Card 4) -->
     <section class="main-grid">
-      <!-- Left Column: Two Real-time Charts -->
-      <div class="charts-col">
-        <div class="card">
-          <div class="section-head">
-            <h2>1. Setpoint vs Hall Strength (ย้อนหลัง 100 จุด)</h2>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button id="btnPause" class="btn">Pause</button>
-              <button id="btnClearData" class="btn">Clear</button>
-              <button id="btnExportCsv" class="btn btn-primary">Export CSV (<span id="csvCount">0</span>)</button>
-            </div>
-          </div>
-          <div class="chart-wrap">
-            <canvas id="chartStrength"></canvas>
+      <!-- Main Real-Time Chart: Setpoint vs Strength -->
+      <div class="card">
+        <div class="section-head">
+          <h2>กราฟเรียลไทม์: Setpoint vs Hall Strength (ย้อนหลัง 100 จุด)</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btnPause" class="btn">Pause</button>
+            <button id="btnClearData" class="btn">Clear</button>
+            <button id="btnExportCsv" class="btn btn-primary">Export CSV (<span id="csvCount">0</span>)</button>
           </div>
         </div>
-
-        <div class="card">
-          <div class="section-head">
-            <h2>2. PWM Duty Cycle Output (0–100%, ย้อนหลัง 100 จุด)</h2>
-            <span id="rxCounter" class="kpi-sub">Packets: 0</span>
-          </div>
-          <div class="chart-wrap">
-            <canvas id="chartPwm"></canvas>
-          </div>
+        <div class="chart-wrap-main">
+          <canvas id="chartStrength"></canvas>
         </div>
       </div>
 
-      <!-- Right Column: Bidirectional Control Panel -->
+      <!-- Card 4: Main Control Panel -->
       <div class="card">
         <div class="section-head">
-          <h2>แผงควบคุมสองทาง (Publish &rarr; cmu/fri23/maglev/cmd)</h2>
+          <h2>ควบคุมระบบ (AUTO / MANUAL &amp; Safety)</h2>
+          <span id="rxCounter" class="kpi-sub">Packets: 0</span>
         </div>
 
         <div class="ctrl-stack">
-          <!-- Mode Toggle -->
+          <!-- AUTO / MANUAL Toggle -->
           <div class="ctrl-group">
             <div class="ctrl-label-row">
-              <span>โหมดควบคุม (Control Mode)</span>
+              <span>โหมดควบคุม</span>
               <span id="ctrlModeBadge" class="ctrl-val">AUTO</span>
             </div>
             <div class="mode-switch">
-              <button id="btnModeAuto" class="mode-btn active-auto">AUTO (PID 1 kHz)</button>
-              <button id="btnModeManual" class="mode-btn">MANUAL (Direct PWM)</button>
+              <button id="btnModeAuto" class="mode-btn active-auto">AUTO (PID)</button>
+              <button id="btnModeManual" class="mode-btn">MANUAL (PWM)</button>
             </div>
           </div>
 
@@ -587,7 +629,6 @@
               <input id="spSlider" type="range" min="100" max="900" step="5" value="450" />
               <button id="btnSendSp" class="btn btn-primary">ส่ง SP</button>
             </div>
-            <div class="hint">ปล่อยแถบเลื่อนหรือกด "ส่ง SP" เพื่อส่ง {"cmd":"set_sp","val":...}</div>
           </div>
 
           <!-- Manual PWM Slider -->
@@ -600,54 +641,108 @@
               <input id="pwmSlider" type="range" min="0" max="100" step="1" value="0" />
               <button id="btnSendPwm" class="btn btn-primary">ส่ง PWM</button>
             </div>
-            <div class="hint">มีผลเมื่ออยู่ในโหมด MANUAL และไม่ติด STATE_FAULT</div>
-          </div>
-
-          <!-- PID Tuning -->
-          <div class="ctrl-group">
-            <div class="ctrl-label-row">
-              <span>ปรับจูนค่า PID (Kp / Ki / Kd)</span>
-            </div>
-            <div class="pid-grid">
-              <div class="field">
-                <label for="inKp">Kp</label>
-                <input id="inKp" type="number" step="0.05" min="0" value="1.80" />
-              </div>
-              <div class="field">
-                <label for="inKi">Ki</label>
-                <input id="inKi" type="number" step="0.1" min="0" value="8.0" />
-              </div>
-              <div class="field">
-                <label for="inKd">Kd</label>
-                <input id="inKd" type="number" step="0.005" min="0" value="0.045" />
-              </div>
-            </div>
-            <button id="btnSendPid" class="btn btn-primary" style="width:100%;">ส่งค่า PID ({"cmd":"pid",...})</button>
+            <div class="hint">ใช้งานเมื่ออยู่ในโหมด MANUAL (รีเซ็ตเป็น 0% อัตโนมัติเมื่อเข้า MANUAL / STOP / Reset)</div>
           </div>
 
           <!-- Emergency STOP & Reset -->
           <div class="ctrl-group">
-            <div class="ctrl-label-row">
-              <span>ระบบตัดไฟฉุกเฉิน &amp; กู้คืนสถานะ</span>
-            </div>
             <div class="safety-grid">
               <button id="btnStop" class="btn btn-danger btn-estop">EMERGENCY STOP</button>
               <button id="btnReset" class="btn btn-success btn-reset">Reset Fault</button>
             </div>
-            <div class="hint">STOP &rarr; เข้า STATE_FAULT ตัด PWM=0 ทันที | Reset &rarr; ปลด FAULT กลับ IDLE</div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Bidirectional JSON Log -->
-    <section class="card">
-      <div class="section-head">
-        <h2>MQTT JSON Log (รับ-ส่งล่าสุดพร้อมเวลา)</h2>
-        <button id="btnClearLog" class="btn">Clear Log</button>
+    <!-- 4. Collapsible Advanced Section (Closed by Default) -->
+    <details id="advPanel" class="adv-panel">
+      <summary>
+        <div class="adv-summary-left">
+          <svg class="chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z" clip-rule="evenodd" />
+          </svg>
+          <span>Advanced / PID Tuning &amp; CLO Logs</span>
+        </div>
+        <div class="adv-badges">
+          <span id="badgeVin" class="adv-badge">v_in: -- V</span>
+          <span id="badgeLoop" class="adv-badge">loop_us: -- &micro;s</span>
+          <span class="adv-badge">PWM Chart &middot; PID Gains &middot; MQTT Log</span>
+        </div>
+      </summary>
+
+      <div class="adv-body">
+        <!-- Row A: v_in Gauge + loop_us Gauge + PID Tuning -->
+        <div class="adv-top-grid">
+          <div class="subcard kpi-card">
+            <div class="kpi-title">แรงดันไฟเข้า (v_in)</div>
+            <svg class="gauge-svg" viewBox="0 0 120 68">
+              <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
+              <path id="gVin" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
+            </svg>
+            <div id="valVin" class="kpi-value">0.0 V</div>
+            <div class="kpi-sub">GPIO 35 &middot; Divider 10k / 2.2k</div>
+          </div>
+
+          <div class="subcard kpi-card">
+            <div class="kpi-title">Core 1 Loop Time (loop_us)</div>
+            <svg class="gauge-svg" viewBox="0 0 120 68">
+              <path class="gauge-track" d="M 14 58 A 46 46 0 0 1 106 58" />
+              <path id="gLoop" class="gauge-fill" d="M 14 58 A 46 46 0 0 1 106 58" stroke-dasharray="144.5" stroke-dashoffset="144.5" />
+            </svg>
+            <div id="valLoop" class="kpi-value">-- &micro;s</div>
+            <div id="subLoop" class="kpi-sub">Target: 1000 &micro;s (1 kHz)</div>
+          </div>
+
+          <div class="subcard" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <div class="ctrl-label-row" style="margin-bottom:10px;">
+                <span>ปรับจูนค่า PID (Kp / Ki / Kd)</span>
+                <span class="kpi-sub">cmd: pid</span>
+              </div>
+              <div class="pid-grid">
+                <div class="field">
+                  <label for="inKp">Kp</label>
+                  <input id="inKp" type="number" step="0.05" min="0" value="1.80" />
+                </div>
+                <div class="field">
+                  <label for="inKi">Ki</label>
+                  <input id="inKi" type="number" step="0.1" min="0" value="8.0" />
+                </div>
+                <div class="field">
+                  <label for="inKd">Kd</label>
+                  <input id="inKd" type="number" step="0.005" min="0" value="0.045" />
+                </div>
+              </div>
+            </div>
+            <div>
+              <button id="btnSendPid" class="btn btn-primary" style="width:100%;">ส่งค่า PID ({"cmd":"pid",...})</button>
+              <div class="hint">ค่าเริ่มต้นเฟิร์มแวร์: Kp=1.80, Ki=8.0, Kd=0.045</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row B: PWM Real-Time Chart -->
+        <div class="subcard">
+          <div class="section-head">
+            <h2>กราฟ PWM Duty Cycle Output (0–100%, ย้อนหลัง 100 จุด)</h2>
+            <span class="kpi-sub">บันทึกต่อเนื่องแม้อยู่ในสถานะพับเก็บ</span>
+          </div>
+          <div class="chart-wrap-sub">
+            <canvas id="chartPwm"></canvas>
+          </div>
+        </div>
+
+        <!-- Row C: MQTT JSON Log -->
+        <div class="subcard">
+          <div class="section-head">
+            <h2>MQTT JSON Log (รับ-ส่งล่าสุดพร้อมเวลา)</h2>
+            <button id="btnClearLog" class="btn">Clear Log</button>
+          </div>
+          <div id="logBox" class="log-box"></div>
+        </div>
       </div>
-      <div id="logBox" class="log-box"></div>
-    </section>
+    </details>
   </div>
 
   <script>
@@ -676,6 +771,10 @@
         return d.toLocaleTimeString('th-TH', { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
       }
 
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
       function addLog(kind, topic, msg) {
         const box = document.getElementById('logBox');
         const entry = document.createElement('div');
@@ -691,10 +790,6 @@
         box.scrollTop = box.scrollHeight;
       }
 
-      function escapeHtml(str) {
-        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      }
-
       function setGauge(elId, value, minVal, maxVal, colorCss) {
         const el = document.getElementById(elId);
         if (!el) return;
@@ -708,7 +803,7 @@
       }
 
       // =====================================================================
-      // Chart.js Initialization (2 Real-Time Charts, 100 Points)
+      // Chart.js Initialization (1 Main Chart + 1 Advanced PWM Chart)
       // =====================================================================
       const labels = [];
       const dataSp = [];
@@ -807,6 +902,19 @@
         });
       }
 
+      // Ensure PWM Chart resizes cleanly whenever the Advanced drawer is opened
+      const advPanel = document.getElementById('advPanel');
+      advPanel.addEventListener('toggle', () => {
+        if (advPanel.open) {
+          requestAnimationFrame(() => {
+            chartPwm.resize();
+            chartPwm.update('none');
+            const box = document.getElementById('logBox');
+            box.scrollTop = box.scrollHeight;
+          });
+        }
+      });
+
       // =====================================================================
       // Telemetry & Status UI Updates
       // =====================================================================
@@ -853,31 +961,30 @@
 
         updateModeUI(mode);
 
-        // Cards & Gauges
+        // Main KPI Cards
         document.getElementById('valStrength').textContent = str.toFixed(1);
+        document.getElementById('subStrength').textContent = `SP: ${sp.toFixed(1)} · Err: ${(sp - str).toFixed(1)}`;
         const strColor = str > 1200 ? 'var(--danger)' : (str >= 130 ? 'var(--success)' : 'var(--idle)');
         setGauge('gStrength', Math.max(0, str), 0, 1400, strColor);
-
-        document.getElementById('valSetpoint').textContent = sp.toFixed(1);
-        document.getElementById('subError').textContent = `Error: ${(sp - str).toFixed(1)}`;
-        setGauge('gSetpoint', sp, 0, 1200, 'var(--primary)');
-
-        document.getElementById('valPwm').textContent = `${pwm.toFixed(1)}%`;
-        setGauge('gPwm', pwm, 0, 100, 'var(--warning)');
 
         document.getElementById('valVhall').textContent = `${vHall.toFixed(2)} V`;
         setGauge('gVhall', vHall, 0, 3.3, '#0ea5e9');
 
+        document.getElementById('valPwm').textContent = `${pwm.toFixed(1)}%`;
+        setGauge('gPwm', pwm, 0, 100, 'var(--warning)');
+
+        // Advanced KPI Cards + Summary Badges
         document.getElementById('valVin').textContent = `${vIn.toFixed(1)} V`;
+        document.getElementById('badgeVin').textContent = `v_in: ${vIn.toFixed(1)} V`;
         const vinColor = (vIn >= 10.5 && vIn <= 13.5) ? 'var(--success)' : 'var(--warning)';
         setGauge('gVin', vIn, 0, 15.0, vinColor);
 
         document.getElementById('valLoop').textContent = `${loopUs} µs`;
+        document.getElementById('badgeLoop').textContent = `loop_us: ${loopUs} µs`;
         const loopOk = loopUs >= 900 && loopUs <= 1150;
         document.getElementById('subLoop').textContent = loopOk ? '1000 Hz OK (Non-blocking)' : 'Jitter detected';
         setGauge('gLoop', loopUs, 0, 2000, loopOk ? 'var(--success)' : 'var(--danger)');
 
-        // CSV Recording (always records even when chart display is paused? Only when not paused)
         if (!paused) {
           const tsIso = new Date().toISOString();
           const tShort = nowTimeStr().slice(0, 8);
@@ -897,7 +1004,9 @@
           }
 
           chartStrength.update('none');
-          chartPwm.update('none');
+          if (advPanel.open) {
+            chartPwm.update('none');
+          }
         }
 
         rxPackets += 1;
@@ -961,7 +1070,6 @@
             try {
               const obj = JSON.parse(text);
               updateTelemetryUI(obj);
-              // Log every telemetry packet
               addLog('RX', topic, text);
             } catch (e) {
               addLog('ERR', topic, `Invalid JSON: ${text}`);
@@ -980,6 +1088,11 @@
           if (err) addLog('ERR', TOPIC_CMD, `Publish failed: ${err.message}`);
           else addLog('TX', TOPIC_CMD, json);
         });
+      }
+
+      function resetManualSliderUI() {
+        pwmSlider.value = '0';
+        document.getElementById('pwmSliderVal').textContent = '0%';
       }
 
       // =====================================================================
@@ -1011,6 +1124,7 @@
         publishCmd({ cmd: 'mode', val: 'AUTO' });
       });
       document.getElementById('btnModeManual').addEventListener('click', () => {
+        resetManualSliderUI();
         publishCmd({ cmd: 'mode', val: 'MANUAL' });
       });
 
@@ -1026,9 +1140,11 @@
       });
 
       document.getElementById('btnStop').addEventListener('click', () => {
+        resetManualSliderUI();
         publishCmd({ cmd: 'stop' });
       });
       document.getElementById('btnReset').addEventListener('click', () => {
+        resetManualSliderUI();
         publishCmd({ cmd: 'reset' });
       });
 
