@@ -102,6 +102,30 @@
     .safety { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; }
     .btn-estop { padding: 11px 10px; font-size: 0.88rem; font-weight: 800; }
     .btn-reset { padding: 11px 10px; font-size: 0.84rem; font-weight: 700; }
+
+    /* DOOM Easter Egg Modal (0% CPU when hidden) */
+    .doom-overlay {
+      position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center;
+      background: rgba(2, 6, 23, 0.86); padding: 14px;
+    }
+    .doom-overlay.open { display: flex; }
+    .doom-win {
+      width: min(760px, 100%); background: #111318; color: #f8fafc;
+      border: 2px solid #b91c1c; border-radius: 12px; overflow: hidden;
+    }
+    .doom-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; background: #1f1113; border-bottom: 1px solid #7f1d1d; font-size: 0.82rem;
+    }
+    .doom-bar strong { color: #f87171; letter-spacing: 0.06em; }
+    .doom-canvas {
+      display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
+      background: #000; image-rendering: pixelated; cursor: crosshair;
+    }
+    .doom-hud {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; background: #18181b; border-top: 1px solid #3f3f46; font-size: 0.78rem;
+    }
   </style>
 </head>
 <body>
@@ -117,6 +141,7 @@
         <span class="pill"><span id="boardLed" class="led"></span><span id="boardText">Board: OFFLINE</span></span>
         <span class="pill"><span id="stateLed" class="led"></span><span id="stateText">STATE: IDLE</span></span>
         <span class="pill"><span id="modeLed" class="led blue"></span><span id="modeText">MODE: GAUGE</span></span>
+        <button id="btnDoom" class="btn" title="Play MagLev DOOM Easter Egg">DOOM</button>
         <button id="btnNight" class="btn">Night Mode</button>
         <button id="btnReconnect" class="btn">Reconnect</button>
       </div>
@@ -214,6 +239,27 @@
         </div>
       </div>
     </section>
+  </div>
+
+  <!-- DOOM Easter Egg Modal -->
+  <div id="doomModal" class="doom-overlay" role="dialog" aria-label="MagLev DOOM">
+    <div class="doom-win">
+      <div class="doom-bar">
+        <strong>MAGLEV DOOM // E1M1 HALL-EFFECT HANGAR</strong>
+        <div class="pills">
+          <button id="btnDoomMag" class="btn btn-xs">Magnet Fire: OFF</button>
+          <button id="btnDoomSfx" class="btn btn-xs">SFX: ON</button>
+          <button id="btnDoomReset" class="btn btn-xs btn-primary">Restart (R)</button>
+          <button id="btnDoomClose" class="btn btn-xs btn-danger">Close (ESC)</button>
+        </div>
+      </div>
+      <canvas id="doomCanvas" class="doom-canvas" width="320" height="200"></canvas>
+      <div class="doom-hud mono">
+        <span id="doomStats">HP: 100 | KILLS: 0 | WAVE: 1</span>
+        <span id="doomMagHud">49E Str: -- (Trigger &ge; 350)</span>
+        <span>W/S เดิน · A/D สไลด์ · &larr;/&rarr; หัน · Space/คลิก ยิง</span>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -426,6 +472,310 @@
       try { if (localStorage.getItem('maglev_night') === '1') setNightMode(true); } catch (_) {}
       syncSp(180);
       connectMqtt();
+
+      // =====================================================================
+      // Self-Contained 3D Raycaster Mini-DOOM (0% CPU when closed)
+      // =====================================================================
+      const doomModal  = $('doomModal');
+      const doomCanvas = $('doomCanvas');
+      const dCtx       = doomCanvas.getContext('2d');
+      const MAP = [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,0,0,0,0,2,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,2,0,0,3,3,0,0,0,0,1],
+        [1,0,0,2,0,0,0,0,0,3,0,0,0,2,0,1],
+        [1,0,0,2,0,0,0,0,0,0,0,0,0,2,0,1],
+        [1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+        [1,2,2,0,0,0,1,0,0,0,0,2,2,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,3,0,0,0,0,0,0,1],
+        [1,0,3,3,0,0,0,0,3,0,0,0,1,1,0,1],
+        [1,0,3,0,0,0,0,0,0,0,0,0,0,1,0,1],
+        [1,0,0,0,0,2,0,0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,2,0,0,0,2,2,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+      ];
+      const MW = 16, MH = 15, W = 320, H = 200;
+      const keys = {};
+      let dRaf = 0, dOpen = false, dLastTs = 0, dSfx = true, dMagFire = false, dMagLatch = false;
+      let audioCtx = null;
+      let pl = {}, enemies = [], wave = 1, kills = 0, gunRecoil = 0, muzzle = 0, hurtFlash = 0, fireCd = 0;
+
+      function playSfx(type) {
+        if (!dSfx) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const t = audioCtx.currentTime;
+          if (type === 'shoot') {
+            const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.14, audioCtx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ch.length * 0.25));
+            const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
+            src.buffer = buf; g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
+            src.connect(g).connect(audioCtx.destination); src.start(t);
+          } else {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = type === 'hurt' ? 'sawtooth' : 'square';
+            osc.frequency.setValueAtTime(type === 'kill' ? 220 : 120, t);
+            osc.frequency.exponentialRampToValueAtTime(45, t + 0.16);
+            g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.005, t + 0.16);
+            osc.connect(g).connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.16);
+          }
+        } catch (_) {}
+      }
+
+      function spawnWave(n) {
+        enemies = [];
+        const spots = [[12.5,2.5],[13.5,12.5],[2.5,12.5],[7.5,7.5],[10.5,4.5],[4.5,8.5],[13.5,7.5]];
+        for (let i = 0; i < Math.min(spots.length, 3 + n); i++) {
+          const s = spots[i];
+          enemies.push({ x: s[0], y: s[1], hp: 2 + Math.floor(n / 2), hit: 0, atkCd: 0.8 + Math.random() });
+        }
+      }
+
+      function resetDoom() {
+        pl = { x: 2.5, y: 2.5, a: 0.4, hp: 100, bob: 0 };
+        wave = 1; kills = 0; gunRecoil = muzzle = hurtFlash = fireCd = 0;
+        spawnWave(wave);
+      }
+
+      function isWall(x, y) {
+        const ix = Math.floor(x), iy = Math.floor(y);
+        return iy < 0 || iy >= MH || ix < 0 || ix >= MW || MAP[iy][ix] > 0;
+      }
+
+      function shootDoom() {
+        if (pl.hp <= 0 || fireCd > 0) return;
+        fireCd = 0.28; gunRecoil = 1.0; muzzle = 0.12;
+        playSfx('shoot');
+        let best = null, bestD = 12;
+        for (const e of enemies) {
+          if (e.hp <= 0) continue;
+          const dx = e.x - pl.x, dy = e.y - pl.y, dist = Math.hypot(dx, dy);
+          let ang = Math.atan2(dy, dx) - pl.a;
+          while (ang > Math.PI) ang -= Math.PI * 2;
+          while (ang < -Math.PI) ang += Math.PI * 2;
+          if (Math.abs(ang) < 0.22 && dist < bestD) {
+            // Check line-of-sight wall occlusion
+            let blocked = false;
+            for (let s = 0.3; s < dist; s += 0.2) {
+              if (isWall(pl.x + Math.cos(pl.a + ang) * s, pl.y + Math.sin(pl.a + ang) * s)) { blocked = true; break; }
+            }
+            if (!blocked) { best = e; bestD = dist; }
+          }
+        }
+        if (best) {
+          best.hp--; best.hit = 0.14;
+          if (best.hp <= 0) { kills++; playSfx('kill'); }
+        }
+      }
+
+      function updateDoom(dt) {
+        if (fireCd > 0) fireCd -= dt;
+        if (gunRecoil > 0) gunRecoil = Math.max(0, gunRecoil - dt * 5);
+        if (muzzle > 0) muzzle = Math.max(0, muzzle - dt);
+        if (hurtFlash > 0) hurtFlash = Math.max(0, hurtFlash - dt * 2.5);
+
+        // Optional live ESP32 49E Magnet Trigger
+        const liveStr = latest ? latest.str : null;
+        $('doomMagHud').textContent = `49E Str: ${liveStr != null ? liveStr.toFixed(0) : '--'} (Trigger >= 350)`;
+        if (dMagFire && liveStr != null) {
+          if (liveStr >= 350 && !dMagLatch) { dMagLatch = true; shootDoom(); }
+          else if (liveStr < 250) { dMagLatch = false; }
+        }
+
+        if (pl.hp <= 0) return;
+
+        const rotSpd = 2.4 * dt, mvSpd = 3.2 * dt;
+        if (keys['ArrowLeft'] || keys['KeyQ'])  pl.a -= rotSpd;
+        if (keys['ArrowRight'] || keys['KeyE']) pl.a += rotSpd;
+        let mx = 0, my = 0;
+        const cs = Math.cos(pl.a), sn = Math.sin(pl.a);
+        if (keys['KeyW'] || keys['ArrowUp'])   { mx += cs * mvSpd; my += sn * mvSpd; }
+        if (keys['KeyS'] || keys['ArrowDown']) { mx -= cs * mvSpd; my -= sn * mvSpd; }
+        if (keys['KeyA']) { mx += sn * mvSpd; my -= cs * mvSpd; }
+        if (keys['KeyD']) { mx -= sn * mvSpd; my += cs * mvSpd; }
+        if (!isWall(pl.x + mx * 2.2, pl.y)) pl.x += mx;
+        if (!isWall(pl.x, pl.y + my * 2.2)) pl.y += my;
+        if (mx || my) pl.bob += dt * 11;
+
+        let alive = 0;
+        for (const e of enemies) {
+          if (e.hp <= 0) continue;
+          alive++;
+          if (e.hit > 0) e.hit -= dt;
+          const dx = pl.x - e.x, dy = pl.y - e.y, dist = Math.hypot(dx, dy);
+          if (dist > 1.1 && dist < 10) {
+            const spd = (0.75 + wave * 0.08) * dt;
+            const nx = e.x + (dx / dist) * spd, ny = e.y + (dy / dist) * spd;
+            if (!isWall(nx, e.y)) e.x = nx;
+            if (!isWall(e.x, ny)) e.y = ny;
+          } else if (dist <= 1.2) {
+            e.atkCd -= dt;
+            if (e.atkCd <= 0) {
+              e.atkCd = 0.9;
+              pl.hp = Math.max(0, pl.hp - 12);
+              hurtFlash = 0.65;
+              playSfx('hurt');
+            }
+          }
+        }
+        if (alive === 0) { wave++; pl.hp = Math.min(100, pl.hp + 25); spawnWave(wave); }
+        $('doomStats').textContent = `HP: ${pl.hp} | KILLS: ${kills} | WAVE: ${wave} | ALIVE: ${alive}`;
+      }
+
+      function renderDoom() {
+        // Sky/Ceiling & Floor gradient
+        const cg = dCtx.createLinearGradient(0, 0, 0, H / 2);
+        cg.addColorStop(0, '#0f172a'); cg.addColorStop(1, '#1e1b2e');
+        dCtx.fillStyle = cg; dCtx.fillRect(0, 0, W, H / 2);
+        const fg = dCtx.createLinearGradient(0, H / 2, 0, H);
+        fg.addColorStop(0, '#1c1917'); fg.addColorStop(1, '#44403c');
+        dCtx.fillStyle = fg; dCtx.fillRect(0, H / 2, W, H / 2);
+
+        const zBuf = new Float32Array(W);
+        const fov = Math.PI / 3;
+        const wallColors = {
+          1: [110, 118, 130], // Tech metal
+          2: [168, 48, 48],   // Hell brick
+          3: [190, 140, 42]   // Hazard yellow
+        };
+
+        // Raycast walls
+        for (let x = 0; x < W; x++) {
+          const rayA = pl.a - fov / 2 + (x / W) * fov;
+          const rdx = Math.cos(rayA), rdy = Math.sin(rayA);
+          let mapX = Math.floor(pl.x), mapY = Math.floor(pl.y);
+          const ddx = Math.abs(1 / (rdx || 1e-6)), ddy = Math.abs(1 / (rdy || 1e-6));
+          let stepX, stepY, sdx, sdy, hit = 0, side = 0;
+          if (rdx < 0) { stepX = -1; sdx = (pl.x - mapX) * ddx; } else { stepX = 1; sdx = (mapX + 1 - pl.x) * ddx; }
+          if (rdy < 0) { stepY = -1; sdy = (pl.y - mapY) * ddy; } else { stepY = 1; sdy = (mapY + 1 - pl.y) * ddy; }
+
+          for (let step = 0; step < 32 && !hit; step++) {
+            if (sdx < sdy) { sdx += ddx; mapX += stepX; side = 0; }
+            else           { sdy += ddy; mapY += stepY; side = 1; }
+            if (mapY >= 0 && mapY < MH && mapX >= 0 && mapX < MW && MAP[mapY][mapX] > 0) hit = MAP[mapY][mapX];
+          }
+          const rawDist = Math.max(0.1, (side === 0 ? sdx - ddx : sdy - ddy));
+          const perp = rawDist * Math.cos(rayA - pl.a);
+          zBuf[x] = perp;
+
+          const lineH = Math.min(H * 2, H / perp);
+          const y0 = Math.floor((H - lineH) / 2);
+          const hitPos = side === 0 ? (pl.y + rawDist * rdy) : (pl.x + rawDist * rdx);
+          const texStripe = ((hitPos - Math.floor(hitPos)) * 8) | 0;
+          const base = wallColors[hit] || wallColors[1];
+          const shade = Math.max(0.18, 1 - perp / 12) * (side ? 0.72 : 1) * (texStripe === 0 ? 0.78 : 1);
+          dCtx.fillStyle = `rgb(${(base[0]*shade)|0},${(base[1]*shade)|0},${(base[2]*shade)|0})`;
+          dCtx.fillRect(x, y0, 1, lineH);
+        }
+
+        // Sprites (Cacodemons) sorted far -> near
+        const sprs = enemies.filter(e => e.hp > 0).map(e => ({ e, d: Math.hypot(e.x - pl.x, e.y - pl.y) })).sort((a, b) => b.d - a.d);
+        for (const { e, d } of sprs) {
+          let ang = Math.atan2(e.y - pl.y, e.x - pl.x) - pl.a;
+          while (ang > Math.PI) ang -= Math.PI * 2;
+          while (ang < -Math.PI) ang += Math.PI * 2;
+          if (Math.abs(ang) > fov * 0.7 || d < 0.25) continue;
+          const sx = Math.floor((0.5 + ang / fov) * W);
+          const sz = Math.min(H * 1.4, H / d);
+          const r = sz * 0.38, cy = H / 2 + sz * 0.04;
+          const xStart = Math.max(0, Math.floor(sx - r)), xEnd = Math.min(W - 1, Math.floor(sx + r));
+          let visible = false;
+          for (let px = xStart; px <= xEnd; px += 2) { if (d < zBuf[px]) { visible = true; break; } }
+          if (!visible) continue;
+
+          const shade = Math.max(0.3, 1 - d / 11);
+          dCtx.fillStyle = e.hit > 0 ? '#fff' : `rgb(${(215*shade)|0},${(35*shade)|0},${(45*shade)|0})`;
+          dCtx.beginPath(); dCtx.arc(sx, cy, r, 0, Math.PI * 2); dCtx.fill();
+          // Glowing eye & mouth
+          dCtx.fillStyle = '#fde047';
+          dCtx.beginPath(); dCtx.arc(sx, cy - r * 0.15, Math.max(1.5, r * 0.28), 0, Math.PI * 2); dCtx.fill();
+          dCtx.fillStyle = '#111';
+          dCtx.beginPath(); dCtx.arc(sx, cy - r * 0.15, Math.max(1, r * 0.11), 0, Math.PI * 2); dCtx.fill();
+          dCtx.fillRect(sx - r * 0.35, cy + r * 0.28, r * 0.7, Math.max(2, r * 0.18));
+        }
+
+        // Crosshair
+        dCtx.strokeStyle = 'rgba(255,255,255,0.65)'; dCtx.lineWidth = 1;
+        dCtx.beginPath(); dCtx.moveTo(W/2 - 5, H/2); dCtx.lineTo(W/2 + 5, H/2); dCtx.moveTo(W/2, H/2 - 5); dCtx.lineTo(W/2, H/2 + 5); dCtx.stroke();
+
+        // Double-barrel Shotgun + Muzzle Flash
+        const bx = Math.sin(pl.bob) * 4, by = Math.abs(Math.cos(pl.bob)) * 3 + gunRecoil * 16;
+        if (muzzle > 0) {
+          dCtx.fillStyle = '#fef08a';
+          dCtx.beginPath(); dCtx.arc(W/2 + bx, H - 44 + by, 18, 0, Math.PI * 2); dCtx.fill();
+          dCtx.fillStyle = '#f97316';
+          dCtx.beginPath(); dCtx.arc(W/2 + bx, H - 44 + by, 10, 0, Math.PI * 2); dCtx.fill();
+        }
+        dCtx.fillStyle = '#3f3f46'; dCtx.fillRect(W/2 - 13 + bx, H - 42 + by, 10, 44); dCtx.fillRect(W/2 + 3 + bx, H - 42 + by, 10, 44);
+        dCtx.fillStyle = '#18181b'; dCtx.fillRect(W/2 - 11 + bx, H - 42 + by, 6, 6);   dCtx.fillRect(W/2 + 5 + bx, H - 42 + by, 6, 6);
+        dCtx.fillStyle = '#78350f'; dCtx.fillRect(W/2 - 18 + bx, H - 14 + by, 36, 18);
+
+        // Minimap
+        const ms = 3;
+        dCtx.fillStyle = 'rgba(0,0,0,0.55)'; dCtx.fillRect(4, 4, MW * ms + 2, MH * ms + 2);
+        for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+          if (MAP[y][x]) { dCtx.fillStyle = '#64748b'; dCtx.fillRect(5 + x * ms, 5 + y * ms, ms - 0.5, ms - 0.5); }
+        }
+        dCtx.fillStyle = '#ef4444';
+        for (const e of enemies) if (e.hp > 0) dCtx.fillRect(4 + e.x * ms, 4 + e.y * ms, 2.5, 2.5);
+        dCtx.fillStyle = '#22c55e'; dCtx.fillRect(4 + pl.x * ms, 4 + pl.y * ms, 3, 3);
+
+        // Hurt flash & Game Over overlay
+        if (hurtFlash > 0) { dCtx.fillStyle = `rgba(220,38,38,${hurtFlash * 0.55})`; dCtx.fillRect(0, 0, W, H); }
+        if (pl.hp <= 0) {
+          dCtx.fillStyle = 'rgba(127,29,29,0.68)'; dCtx.fillRect(0, 0, W, H);
+          dCtx.fillStyle = '#fff'; dCtx.font = 'bold 18px monospace'; dCtx.textAlign = 'center';
+          dCtx.fillText('YOU DIED — PRESS R', W / 2, H / 2);
+        }
+      }
+
+      function doomLoop(ts) {
+        if (!dOpen) return;
+        const dt = Math.min(0.05, (ts - dLastTs) / 1000);
+        dLastTs = ts;
+        updateDoom(dt);
+        renderDoom();
+        dRaf = requestAnimationFrame(doomLoop);
+      }
+
+      function openDoom() {
+        dOpen = true;
+        doomModal.classList.add('open');
+        if (!pl.x) resetDoom();
+        dLastTs = performance.now();
+        dRaf = requestAnimationFrame(doomLoop);
+      }
+
+      function closeDoom() {
+        dOpen = false;
+        doomModal.classList.remove('open');
+        cancelAnimationFrame(dRaf);
+        for (const k in keys) keys[k] = false;
+      }
+
+      $('btnDoom').onclick      = openDoom;
+      $('btnDoomClose').onclick = closeDoom;
+      $('btnDoomReset').onclick = resetDoom;
+      $('btnDoomSfx').onclick   = e => { dSfx = !dSfx; e.target.textContent = `SFX: ${dSfx ? 'ON' : 'OFF'}`; };
+      $('btnDoomMag').onclick   = e => {
+        dMagFire = !dMagFire;
+        e.target.textContent = `Magnet Fire: ${dMagFire ? 'ON' : 'OFF'}`;
+        e.target.classList.toggle('btn-success', dMagFire);
+      };
+      doomCanvas.onclick = () => { if (dOpen) shootDoom(); };
+      window.addEventListener('keydown', e => {
+        if (!dOpen) return;
+        if (e.code === 'Escape') { closeDoom(); return; }
+        if (e.code === 'KeyR')   { resetDoom(); return; }
+        if (e.code === 'Space')  { e.preventDefault(); shootDoom(); return; }
+        if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+        keys[e.code] = true;
+      });
+      window.addEventListener('keyup', e => { keys[e.code] = false; });
     })();
   </script>
 </body>
