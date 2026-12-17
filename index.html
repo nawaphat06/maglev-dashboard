@@ -3,52 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Active-Compensated Magnetic Height Gauge (AUTO / GAUGE)</title>
+  <title>Active-Compensated Magnetic Height Gauge</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M20 18v16a12 12 0 0 0 24 0V18h-7v16a5 5 0 0 1-10 0V18z' fill='%23fff'/%3E%3Crect x='20' y='14' width='7' height='5' fill='%23ef4444'/%3E%3Crect x='37' y='14' width='7' height='5' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
     :root {
-      --bg: #f4f6f9;
-      --surface: #ffffff;
-      --alt: #f8fafc;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --muted: #64748b;
-      --primary: #2563eb;
-      --success: #16a34a;
-      --warning: #d97706;
-      --danger: #dc2626;
+      --bg: #f4f6f9; --surface: #ffffff; --alt: #f8fafc; --border: #e2e8f0;
+      --text: #0f172a; --muted: #64748b; --primary: #2563eb;
+      --success: #16a34a; --warning: #d97706; --danger: #dc2626;
+      --grid: rgba(100, 116, 139, 0.16);
+    }
+    body.night {
+      --bg: #0b1120; --surface: #111827; --alt: #1e293b; --border: #263247;
+      --text: #e2e8f0; --muted: #94a3b8; --primary: #3b82f6;
+      --success: #22c55e; --warning: #f59e0b; --danger: #ef4444;
+      --grid: rgba(148, 163, 184, 0.14);
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0;
+      margin: 0; background: var(--bg); color: var(--text); line-height: 1.45;
       font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Noto Sans Thai", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
     }
-    .wrap { max-width: 1180px; margin: 0 auto; padding: 16px 18px 28px; }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px;
-      min-width: 0;
-    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 14px 16px 26px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
 
-    /* Status Bar */
-    .topbar {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 10px; margin-bottom: 14px;
-    }
-    .topbar h1 { margin: 0; font-size: 1.1rem; font-weight: 700; }
-    .topbar .sub { font-size: 0.76rem; color: var(--muted); }
-    .pills { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    /* Top Status Bar */
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .topbar h1 { margin: 0; font-size: 1.08rem; font-weight: 700; }
+    .sub { font-size: 0.75rem; color: var(--muted); }
+    .pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 5px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      border-radius: 999px; font-size: 0.76rem; font-weight: 600;
       background: var(--alt); border: 1px solid var(--border);
     }
     .led { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
@@ -60,84 +48,60 @@
     /* Buttons */
     .btn {
       cursor: pointer; border: 1px solid var(--border); background: var(--alt); color: var(--text);
-      font-size: 0.8rem; font-weight: 600; padding: 6px 11px; border-radius: 8px;
+      font-size: 0.78rem; font-weight: 600; padding: 6px 10px; border-radius: 8px;
     }
-    .btn:hover { filter: brightness(0.95); }
-    .btn-xs { padding: 4px 8px; font-size: 0.74rem; }
+    .btn:hover { filter: brightness(0.94); }
+    .btn-xs { padding: 4px 8px; font-size: 0.73rem; }
     .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
     .btn-success { background: var(--success); border-color: var(--success); color: #fff; }
     .btn-danger  { background: var(--danger);  border-color: var(--danger);  color: #fff; }
 
     /* Core Metric Cards */
-    .metrics {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px; margin-bottom: 14px;
-    }
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
     @media (max-width: 760px) { .metrics { grid-template-columns: 1fr; } }
-    .m-label { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
-    .m-val { font-size: 1.8rem; font-weight: 700; margin: 4px 0 2px; }
-    .m-sub { font-size: 0.78rem; color: var(--muted); }
+    .m-label { font-size: 0.74rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .m-val { font-size: 1.75rem; font-weight: 700; margin: 3px 0 2px; }
     .bar-track { height: 7px; border-radius: 999px; background: var(--border); overflow: hidden; margin-top: 8px; }
     .bar-fill  { height: 100%; width: 0%; background: var(--primary); }
 
-    /* Main Grid */
-    .main-grid {
-      display: grid; grid-template-columns: minmax(0, 1.52fr) minmax(320px, 1fr);
-      gap: 14px; align-items: start;
-    }
+    /* Main Workspace */
+    .main-grid { display: grid; grid-template-columns: minmax(0, 1.52fr) minmax(320px, 1fr); gap: 12px; align-items: start; }
     @media (max-width: 920px) { .main-grid { grid-template-columns: 1fr; } }
+    .head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .head-row h2 { margin: 0; font-size: 0.93rem; font-weight: 700; }
+    .chart-box { position: relative; height: 345px; width: 100%; }
 
-    .head-row {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 8px; margin-bottom: 10px;
-    }
-    .head-row h2 { margin: 0; font-size: 0.94rem; font-weight: 700; }
-    .chart-box { position: relative; height: 330px; width: 100%; }
-
-    .unit-seg {
-      display: inline-flex; padding: 2px; border-radius: 8px;
-      background: var(--alt); border: 1px solid var(--border); gap: 2px;
-    }
-    .unit-btn {
-      cursor: pointer; border: none; background: transparent; color: var(--muted);
-      font-size: 0.76rem; font-weight: 600; padding: 4px 9px; border-radius: 6px;
-    }
+    .unit-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--alt); border: 1px solid var(--border); gap: 2px; }
+    .unit-btn { cursor: pointer; border: none; background: transparent; color: var(--muted); font-size: 0.75rem; font-weight: 600; padding: 4px 9px; border-radius: 6px; }
     .unit-btn.active { background: var(--primary); color: #fff; }
 
-    /* Control Panel */
-    .ctrl-stack { display: flex; flex-direction: column; gap: 11px; }
-    .box {
-      background: var(--alt); border: 1px solid var(--border);
-      border-radius: 10px; padding: 11px 13px;
-    }
-    .box-head {
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: 0.82rem; font-weight: 600; margin-bottom: 8px;
-    }
-    .val-accent { color: var(--primary); font-weight: 700; }
-
+    /* Control Stack */
+    .ctrl-stack { display: flex; flex-direction: column; gap: 10px; }
+    .box { background: var(--alt); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .box-head { display: flex; align-items: center; justify-content: space-between; font-size: 0.81rem; font-weight: 600; margin-bottom: 7px; }
+    .accent { color: var(--primary); font-weight: 700; }
     .modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .mode-btn {
-      cursor: pointer; padding: 10px 6px; border-radius: 9px; text-align: center;
+      cursor: pointer; padding: 9px 6px; border-radius: 8px; text-align: center;
       border: 1.5px solid var(--border); background: var(--surface); color: var(--muted);
-      font-size: 0.84rem; font-weight: 700;
+      font-size: 0.82rem; font-weight: 700;
     }
-    .mode-btn small { display: block; font-size: 0.7rem; font-weight: 500; margin-top: 2px; }
-    .mode-btn.on-gauge { border-color: var(--primary); color: var(--primary); background: rgba(37,99,235,0.1); }
-    .mode-btn.on-auto  { border-color: var(--success); color: var(--success); background: rgba(22,163,74,0.1); }
+    .mode-btn small { display: block; font-size: 0.69rem; font-weight: 500; margin-top: 2px; }
+    .mode-btn.on-gauge { border-color: var(--primary); color: var(--primary); background: rgba(37, 99, 235, 0.12); }
+    .mode-btn.on-auto  { border-color: var(--success); color: var(--success); background: rgba(22, 163, 74, 0.12); }
 
     .row { display: flex; align-items: center; gap: 8px; }
     .row input[type="range"]  { flex: 1; accent-color: var(--primary); cursor: pointer; }
     .row input[type="number"] {
-      width: 78px; padding: 5px 7px; border-radius: 7px;
-      border: 1px solid var(--border); background: var(--surface); color: var(--text);
-      font-size: 0.84rem;
+      width: 74px; padding: 5px 7px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.82rem;
     }
-    .quick { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-    .hint { font-size: 0.72rem; color: var(--muted); margin-top: 6px; }
+    .quick { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .hint { font-size: 0.72rem; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+    .hint strong { color: var(--warning); }
     .safety { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; }
-    .btn-estop { padding: 12px 10px; font-size: 0.9rem; font-weight: 800; }
-    .btn-reset { padding: 12px 10px; font-size: 0.86rem; font-weight: 700; }
+    .btn-estop { padding: 11px 10px; font-size: 0.88rem; font-weight: 800; }
+    .btn-reset { padding: 11px 10px; font-size: 0.84rem; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -153,6 +117,7 @@
         <span class="pill"><span id="boardLed" class="led"></span><span id="boardText">Board: OFFLINE</span></span>
         <span class="pill"><span id="stateLed" class="led"></span><span id="stateText">STATE: IDLE</span></span>
         <span class="pill"><span id="modeLed" class="led blue"></span><span id="modeText">MODE: GAUGE</span></span>
+        <button id="btnNight" class="btn">Night Mode</button>
         <button id="btnReconnect" class="btn">Reconnect</button>
       </div>
     </header>
@@ -162,28 +127,27 @@
       <div class="card">
         <div class="m-label">ระยะห่างใต้ขดลวด (Height Gauge · 5–30 mm)</div>
         <div id="valGap" class="m-val mono">&gt; 30 mm</div>
-        <div id="subGap" class="m-sub mono">Start: 23.7 mm &middot; Str: -- &middot; Raw: --</div>
+        <div id="subGap" class="sub mono">Start: 21.6 mm &middot; Str: -- &middot; Raw: --</div>
         <div class="bar-track"><div id="barGap" class="bar-fill"></div></div>
       </div>
 
       <div class="card">
         <div class="m-label">กำลังไฟขดลวด PWM (GPIO 23)</div>
         <div id="valPwm" class="m-val mono">0.0%</div>
-        <div id="subPwm" class="m-sub mono">20 kHz / 10-bit &middot; Comp k = 0.662</div>
+        <div id="subPwm" class="sub mono">20 kHz / 10-bit &middot; Comp k = 0.662</div>
         <div class="bar-track"><div id="barPwm" class="bar-fill" style="background:var(--warning);"></div></div>
       </div>
 
       <div class="card">
         <div class="m-label">เซนเซอร์ 49E &amp; Real-Time Loop</div>
         <div id="valHall" class="m-val mono">0.00 V</div>
-        <div id="subLoop" class="m-sub mono">Core 1: -- &micro;s &middot; Packets: 0</div>
+        <div id="subLoop" class="sub mono">Core 1: -- &micro;s &middot; Packets: 0</div>
         <div class="bar-track"><div id="barHall" class="bar-fill" style="background:#0ea5e9;"></div></div>
       </div>
     </section>
 
     <!-- 3. Main Chart & Controls -->
     <section class="main-grid">
-      <!-- Real-Time Main Chart -->
       <div class="card">
         <div class="head-row">
           <h2 id="chartTitle">Start Reference vs Actual Gap (mm, 200 จุดล่าสุด)</h2>
@@ -200,60 +164,52 @@
         <div class="chart-box"><canvas id="mainChart"></canvas></div>
       </div>
 
-      <!-- Control Panel (AUTO & GAUGE) -->
       <div class="card">
         <div class="head-row"><h2>แผงควบคุม (AUTO / GAUGE)</h2></div>
         <div class="ctrl-stack">
           <!-- Mode Selector -->
           <div class="box">
-            <div class="box-head">
-              <span>โหมดการทำงาน</span>
-              <span id="ctrlMode" class="mono val-accent">GAUGE</span>
-            </div>
+            <div class="box-head"><span>โหมดการทำงาน</span><span id="ctrlMode" class="mono accent">GAUGE</span></div>
             <div class="modes">
               <button id="btnGauge" class="mode-btn on-gauge">GAUGE<small>ล็อก 0% PWM วัดระยะล้วน</small></button>
-              <button id="btnAuto"  class="mode-btn">AUTO<small>ยิ่งใกล้ ยิ่งเพิ่ม PWM (0–100%)</small></button>
+              <button id="btnAuto"  class="mode-btn">AUTO<small>ยิ่งใกล้ ยิ่งเร่ง PWM (25–100%)</small></button>
             </div>
           </div>
 
-          <!-- Reference / Start Threshold -->
+          <!-- Start Reference -->
           <div class="box">
-            <div class="box-head">
-              <span>จุดเริ่มเร่ง PWM (Start Reference)</span>
-              <span id="spLabel" class="mono val-accent">130 (23.7 mm)</span>
-            </div>
+            <div class="box-head"><span>จุดเริ่มเร่ง PWM (Start Reference)</span><span id="spLabel" class="mono accent">180 (21.6 mm)</span></div>
             <div class="row">
-              <input id="spSlider" type="range" min="70" max="800" step="5" value="130" />
-              <input id="spInput"  type="number" min="70" max="900" step="5" value="130" class="mono" />
+              <input id="spSlider" type="range" min="70" max="700" step="5" value="180" />
+              <input id="spInput"  type="number" min="70" max="900" step="5" value="180" class="mono" />
               <button id="btnSendSp" class="btn btn-primary">ตั้งค่า</button>
             </div>
             <div class="quick">
               <button class="btn btn-xs sp-p" data-v="130">130 (23.7mm)</button>
+              <button class="btn btn-xs sp-p" data-v="180">180 (21.6mm)</button>
               <button class="btn btn-xs sp-p" data-v="225">225 (20.0mm)</button>
               <button class="btn btn-xs sp-p" data-v="480">480 (15.0mm)</button>
             </div>
-            <div class="hint">AUTO: แมป Str จากจุดเริ่ม → 1050 เป็น PWM 0–100% | เกิน 1050 (หรือ Raw ≥ 1100) นาน 150 ms ตัด FAULT</div>
+            <div class="hint"><strong>ใช้ได้เฉพาะโหมด AUTO เท่านั้น (โหมด GAUGE ล็อก PWM = 0%)</strong> · บีบสเกลเร่ง 25% → 100% ที่ Str 750 ก่อนตัด FAULT &gt; 1050</div>
           </div>
 
-          <!-- Active Coil Compensation Quick Toggle -->
+          <!-- Active Coil Compensation -->
           <div class="box">
-            <div class="box-head">
-              <span>Active Coil Compensation</span>
-              <span id="compVal" class="mono val-accent">k = 0.662</span>
-            </div>
+            <div class="box-head"><span>Active Coil Compensation</span><span id="compVal" class="mono accent">k = 0.662</span></div>
             <div class="quick" style="margin-top:0;">
               <button id="btnCompOn"  class="btn btn-xs btn-success">Comp ON (0.662)</button>
               <button id="btnCompOff" class="btn btn-xs">Comp OFF (0.000)</button>
             </div>
+            <div class="hint">หักล้างสนามแม่เหล็กจากขดลวดเมื่อจ่าย PWM เพื่อให้วัดระยะแม่เหล็กแม่นขึ้น และสลับเปรียบเทียบก่อน/หลังชดเชยได้ทันที</div>
           </div>
 
-          <!-- Emergency STOP & Reset Fault -->
+          <!-- Safety Controls -->
           <div class="box">
             <div class="safety">
               <button id="btnStop"  class="btn btn-danger btn-estop">EMERGENCY STOP</button>
               <button id="btnReset" class="btn btn-success btn-reset">Reset Fault</button>
             </div>
-            <div class="hint">Hysteresis ปลดล็อก: ต้องถอยแม่เหล็กให้ Str &lt; 900 ก่อนจึงจะ Reset Fault ได้</div>
+            <div class="hint">FAULT ตัดไฟทันทีเมื่อ Str &gt; 1050 / Raw ≥ 1100 นาน 150 ms · ปลดล็อกได้เมื่อถอยแม่เหล็กให้ Str &lt; 900</div>
           </div>
         </div>
       </div>
@@ -264,141 +220,126 @@
     (() => {
       // Calibration Table (5–30 mm, measured front-of-coil 49E — DO NOT CHANGE)
       const CALIBRATION_TABLE = [
-        { str: 1100, gap_mm: 5.0 },
-        { str: 900,  gap_mm: 10.0 },
-        { str: 480,  gap_mm: 15.0 },
-        { str: 225,  gap_mm: 20.0 },
-        { str: 95,   gap_mm: 25.0 },
-        { str: 50,   gap_mm: 30.0 }
+        { str: 1100, gap_mm: 5.0 }, { str: 900, gap_mm: 10.0 },
+        { str: 480,  gap_mm: 15.0 }, { str: 225, gap_mm: 20.0 },
+        { str: 95,   gap_mm: 25.0 }, { str: 50,  gap_mm: 30.0 }
       ];
 
-      function strengthToGapMm(str) {
-        if (typeof str !== 'number' || Number.isNaN(str)) return null;
-        if (str > CALIBRATION_TABLE[0].str) return CALIBRATION_TABLE[0].gap_mm;
+      function strToGap(s) {
+        if (typeof s !== 'number' || Number.isNaN(s)) return null;
+        if (s > CALIBRATION_TABLE[0].str) return CALIBRATION_TABLE[0].gap_mm;
         const last = CALIBRATION_TABLE[CALIBRATION_TABLE.length - 1];
-        if (str < last.str) return null;
+        if (s < last.str) return null;
         for (let i = 0; i < CALIBRATION_TABLE.length - 1; i++) {
-          const hi = CALIBRATION_TABLE[i], lo = CALIBRATION_TABLE[i + 1];
-          if (str <= hi.str && str >= lo.str) {
-            return hi.gap_mm + ((hi.str - str) / (hi.str - lo.str)) * (lo.gap_mm - hi.gap_mm);
-          }
+          const a = CALIBRATION_TABLE[i], b = CALIBRATION_TABLE[i + 1];
+          if (s <= a.str && s >= b.str) return a.gap_mm + ((a.str - s) / (a.str - b.str)) * (b.gap_mm - a.gap_mm);
         }
         return last.gap_mm;
       }
 
-      const BROKER_URL      = 'wss://broker.emqx.io:8084/mqtt';
-      const TOPIC_TELEMETRY = 'cmu/fri23/maglev/telemetry';
-      const TOPIC_CMD       = 'cmu/fri23/maglev/cmd';
-      const TOPIC_STATUS    = 'cmu/fri23/maglev/status';
-      const MAX_CHART_PTS   = 200;
-      const MAX_CSV_ROWS    = 5000;
-      const UI_RENDER_MS    = 100; // 10 Hz throttled UI + Chart render
+      const BROKER = 'wss://broker.emqx.io:8084/mqtt';
+      const T_TEL = 'cmu/fri23/maglev/telemetry', T_CMD = 'cmu/fri23/maglev/cmd', T_ST = 'cmu/fri23/maglev/status';
+      const MAX_PTS = 200, MAX_CSV = 5000, RENDER_MS = 100;
+      const $ = id => document.getElementById(id);
 
-      const dom = {
-        brokerLed: document.getElementById('brokerLed'), brokerText: document.getElementById('brokerText'),
-        boardLed:  document.getElementById('boardLed'),  boardText:  document.getElementById('boardText'),
-        stateLed:  document.getElementById('stateLed'),  stateText:  document.getElementById('stateText'),
-        modeLed:   document.getElementById('modeLed'),   modeText:   document.getElementById('modeText'),
-        ctrlMode:  document.getElementById('ctrlMode'),  compVal:    document.getElementById('compVal'),
-        btnGauge:  document.getElementById('btnGauge'),  btnAuto:    document.getElementById('btnAuto'),
-        valGap:    document.getElementById('valGap'),    subGap:     document.getElementById('subGap'),
-        barGap:    document.getElementById('barGap'),
-        valPwm:    document.getElementById('valPwm'),    subPwm:     document.getElementById('subPwm'),
-        barPwm:    document.getElementById('barPwm'),
-        valHall:   document.getElementById('valHall'),   subLoop:    document.getElementById('subLoop'),
-        barHall:   document.getElementById('barHall'),
-        csvCount:  document.getElementById('csvCount'),  chartTitle: document.getElementById('chartTitle'),
-        btnUnitMm: document.getElementById('btnUnitMm'), btnUnitAdc: document.getElementById('btnUnitAdc'),
-        spSlider:  document.getElementById('spSlider'),  spInput:    document.getElementById('spInput'),
-        spLabel:   document.getElementById('spLabel')
-      };
+      const dom = {};
+      ['brokerLed','brokerText','boardLed','boardText','stateLed','stateText','modeLed','modeText',
+       'ctrlMode','compVal','btnGauge','btnAuto','btnNight','valGap','subGap','barGap','valPwm',
+       'subPwm','barPwm','valHall','subLoop','barHall','csvCount','chartTitle','btnUnitMm',
+       'btnUnitAdc','spSlider','spInput','spLabel'].forEach(k => dom[k] = $(k));
 
-      let client = null, paused = false, rxPackets = 0, chartUnit = 'mm';
+      let client = null, paused = false, rxCount = 0;
       let latest = null, dirtyUI = false, dirtyChart = false;
-      const csvRows = [];
-      const labels = [], dataSp = [], dataStr = [], dataSpGap = [], dataGap = [];
+      const csvRows = [], labels = [], dSp = [], dStr = [], dSpGap = [], dGap = [];
 
-      const chart = new Chart(document.getElementById('mainChart'), {
+      const css = v => getComputedStyle(document.body).getPropertyValue(v).trim();
+      const chart = new Chart($('mainChart'), {
         type: 'line',
         data: {
           labels,
           datasets: [
-            { label: 'Start Ref Gap (mm)', data: dataSpGap, borderColor: '#2563eb', borderDash: [6, 4], borderWidth: 2, pointRadius: 0, spanGaps: false, tension: 0 },
-            { label: 'Actual Gap (mm)',    data: dataGap,   borderColor: '#16a34a', borderWidth: 2.2, pointRadius: 0, fill: false, spanGaps: false, tension: 0 }
+            { label: 'Start Ref Gap (mm)', data: dSpGap, borderColor: '#2563eb', borderDash: [6, 4], borderWidth: 2, pointRadius: 0, spanGaps: false, tension: 0 },
+            { label: 'Actual Gap (mm)',    data: dGap,   borderColor: '#16a34a', borderWidth: 2.2, pointRadius: 0, fill: false, spanGaps: false, tension: 0 }
           ]
         },
         options: {
           responsive: true, maintainAspectRatio: false, animation: false,
           interaction: { mode: 'index', intersect: false },
-          plugins: { legend: { labels: { color: '#64748b', boxWidth: 12 } } },
+          plugins: { legend: { labels: { color: css('--muted'), boxWidth: 12 } } },
           scales: {
-            x: { ticks: { color: '#64748b', maxTicksLimit: 8, font: { size: 11 } }, grid: { color: 'rgba(100,116,139,0.16)' } },
-            y: { min: 0, max: 30, title: { display: true, text: 'Gap (mm)', color: '#64748b' }, ticks: { color: '#64748b' }, grid: { color: 'rgba(100,116,139,0.16)' } }
+            x: { ticks: { color: css('--muted'), maxTicksLimit: 8, font: { size: 11 } }, grid: { color: css('--grid') } },
+            y: { min: 0, max: 30, title: { display: true, text: 'Gap (mm)', color: css('--muted') }, ticks: { color: css('--muted') }, grid: { color: css('--grid') } }
           }
         }
       });
 
+      function syncChartTheme() {
+        const m = css('--muted'), g = css('--grid');
+        chart.options.plugins.legend.labels.color = m;
+        chart.options.scales.x.ticks.color = m; chart.options.scales.x.grid.color = g;
+        chart.options.scales.y.ticks.color = m; chart.options.scales.y.grid.color = g;
+        chart.options.scales.y.title.color = m;
+        chart.update('none');
+      }
+
+      function setNightMode(on) {
+        document.body.classList.toggle('night', on);
+        dom.btnNight.textContent = on ? 'Day Mode' : 'Night Mode';
+        try { localStorage.setItem('maglev_night', on ? '1' : '0'); } catch (_) {}
+        syncChartTheme();
+      }
+
       function setUnit(u) {
-        chartUnit = u;
-        const isMm = (u === 'mm');
+        const isMm = u === 'mm';
         dom.btnUnitMm.classList.toggle('active', isMm);
         dom.btnUnitAdc.classList.toggle('active', !isMm);
         dom.chartTitle.textContent = isMm
           ? 'Start Reference vs Actual Gap (mm, 200 จุดล่าสุด)'
           : 'Start Reference vs Hall Strength (ADC, 200 จุดล่าสุด)';
         chart.data.datasets[0].label = isMm ? 'Start Ref Gap (mm)' : 'Start Ref (ADC)';
-        chart.data.datasets[0].data  = isMm ? dataSpGap : dataSp;
+        chart.data.datasets[0].data  = isMm ? dSpGap : dSp;
         chart.data.datasets[1].label = isMm ? 'Actual Gap (mm)' : 'Strength (ADC)';
-        chart.data.datasets[1].data  = isMm ? dataGap : dataStr;
+        chart.data.datasets[1].data  = isMm ? dGap : dStr;
         chart.options.scales.y.min   = isMm ? 0 : -200;
         chart.options.scales.y.max   = isMm ? 30 : 1250;
         chart.options.scales.y.title.text = isMm ? 'Gap (mm)' : 'ADC Counts';
         chart.update('none');
       }
 
-      function applyModeUI(rawMode) {
-        const m = (String(rawMode || 'GAUGE').toUpperCase() === 'AUTO') ? 'AUTO' : 'GAUGE';
+      function setModeUI(raw) {
+        const m = String(raw || 'GAUGE').toUpperCase() === 'AUTO' ? 'AUTO' : 'GAUGE';
         dom.modeText.textContent = `MODE: ${m}`;
         dom.ctrlMode.textContent = m;
-        dom.modeLed.className  = (m === 'AUTO') ? 'led green' : 'led blue';
+        dom.modeLed.className  = m === 'AUTO' ? 'led green' : 'led blue';
         dom.btnGauge.className = 'mode-btn' + (m === 'GAUGE' ? ' on-gauge' : '');
-        dom.btnAuto.className  = 'mode-btn' + (m === 'AUTO' ? ' on-auto' : '');
+        dom.btnAuto.className  = 'mode-btn' + (m === 'AUTO'  ? ' on-auto'  : '');
       }
 
-      function ingestTelemetry(d) {
-        const sp     = Number(d.sp ?? 130);
-        const str    = Number(d.str ?? 0);
-        const rawStr = (d.raw_str !== undefined && d.raw_str !== null) ? Number(d.raw_str) : null;
-        const comp   = (d.comp !== undefined && d.comp !== null) ? Number(d.comp) : 0.662;
-        const pwm    = Number(d.pwm ?? 0);
-        const vHall  = Number(d.v_hall ?? 0);
-        const vIn    = Number(d.v_in ?? 0);
-        const state  = String(d.state ?? 'IDLE').toUpperCase();
-        const mode   = String(d.mode ?? 'GAUGE').toUpperCase();
+      function ingest(d) {
+        const sp = Number(d.sp ?? 180), str = Number(d.str ?? 0);
+        const rawStr = d.raw_str != null ? Number(d.raw_str) : null;
+        const comp = d.comp != null ? Number(d.comp) : 0.662;
+        const pwm = Number(d.pwm ?? 0), vHall = Number(d.v_hall ?? 0), vIn = Number(d.v_in ?? 0);
+        const state = String(d.state ?? 'IDLE').toUpperCase(), mode = String(d.mode ?? 'GAUGE').toUpperCase();
         const loopUs = Number(d.loop_us ?? 0);
-        const gapMm  = strengthToGapMm(str);
-        const spGap  = strengthToGapMm(sp);
+        const gapMm = strToGap(str), spGap = strToGap(sp);
 
         latest = { sp, str, rawStr, comp, pwm, vHall, vIn, state, mode, loopUs, gapMm, spGap };
         dirtyUI = true;
-        rxPackets += 1;
+        rxCount++;
 
         if (!paused) {
           const now = new Date();
-          const spGapCsv = spGap !== null ? spGap.toFixed(2) : '';
-          const gapCsv   = gapMm !== null ? gapMm.toFixed(2) : '';
           // Keep exact original 11 CSV columns
-          csvRows.push([now.toISOString(), sp, str, spGapCsv, gapCsv, pwm, vHall, vIn, state, mode, loopUs]);
-          if (csvRows.length > MAX_CSV_ROWS) csvRows.shift();
+          csvRows.push([now.toISOString(), sp, str, spGap != null ? spGap.toFixed(2) : '', gapMm != null ? gapMm.toFixed(2) : '', pwm, vHall, vIn, state, mode, loopUs]);
+          if (csvRows.length > MAX_CSV) csvRows.shift();
 
           labels.push(now.toLocaleTimeString('th-TH', { hour12: false }));
-          dataSp.push(sp);
-          dataStr.push(Math.max(-200, Math.min(1250, str)));
-          dataSpGap.push(spGap !== null ? Number(spGap.toFixed(2)) : null);
-          dataGap.push(gapMm !== null ? Number(gapMm.toFixed(2)) : null);
-          if (labels.length > MAX_CHART_PTS) {
-            labels.shift(); dataSp.shift(); dataStr.shift(); dataSpGap.shift(); dataGap.shift();
-          }
+          dSp.push(sp);
+          dStr.push(Math.max(-200, Math.min(1250, str)));
+          dSpGap.push(spGap != null ? Number(spGap.toFixed(2)) : null);
+          dGap.push(gapMm != null ? Number(gapMm.toFixed(2)) : null);
+          if (labels.length > MAX_PTS) { labels.shift(); dSp.shift(); dStr.shift(); dSpGap.shift(); dGap.shift(); }
           dirtyChart = true;
         }
       }
@@ -410,13 +351,11 @@
           const { str, rawStr, comp, pwm, vHall, state, mode, loopUs, gapMm, spGap } = latest;
           dom.stateText.textContent = `STATE: ${state}`;
           dom.stateLed.className = state === 'LEVITATING' ? 'led green' : (state === 'FAULT' ? 'led red' : 'led amber');
-          applyModeUI(mode);
+          setModeUI(mode);
 
-          const spText  = spGap !== null ? `${spGap.toFixed(1)} mm` : '> 30 mm';
-          const rawText = rawStr !== null ? rawStr.toFixed(0) : '--';
-          dom.valGap.textContent = gapMm !== null ? `${gapMm.toFixed(1)} mm` : '> 30 mm';
-          dom.subGap.textContent = `Start: ${spText} · Str: ${str.toFixed(0)} · Raw: ${rawText}`;
-          dom.barGap.style.width = `${gapMm !== null ? Math.min(100, (gapMm / 30) * 100) : 100}%`;
+          dom.valGap.textContent = gapMm != null ? `${gapMm.toFixed(1)} mm` : '> 30 mm';
+          dom.subGap.textContent = `Start: ${spGap != null ? spGap.toFixed(1) + ' mm' : '> 30 mm'} · Str: ${str.toFixed(0)} · Raw: ${rawStr != null ? rawStr.toFixed(0) : '--'}`;
+          dom.barGap.style.width = `${gapMm != null ? Math.min(100, (gapMm / 30) * 100) : 100}%`;
           dom.barGap.style.background = str >= 1050 ? 'var(--danger)' : (str >= 95 ? 'var(--success)' : 'var(--muted)');
 
           dom.valPwm.textContent  = `${pwm.toFixed(1)}%`;
@@ -424,96 +363,68 @@
           dom.compVal.textContent = `k = ${comp.toFixed(3)}`;
           dom.barPwm.style.width  = `${Math.max(0, Math.min(100, pwm))}%`;
 
-          dom.valHall.textContent = `${vHall.toFixed(2)} V`;
-          dom.subLoop.textContent = `Core 1: ${loopUs} µs · Packets: ${rxPackets}`;
-          dom.barHall.style.width = `${Math.max(0, Math.min(100, (vHall / 3.3) * 100))}%`;
+          dom.valHall.textContent  = `${vHall.toFixed(2)} V`;
+          dom.subLoop.textContent  = `Core 1: ${loopUs} µs · Packets: ${rxCount}`;
+          dom.barHall.style.width  = `${Math.max(0, Math.min(100, (vHall / 3.3) * 100))}%`;
           dom.csvCount.textContent = String(csvRows.length);
         }
-        if (dirtyChart) {
-          dirtyChart = false;
-          chart.update('none');
-        }
+        if (dirtyChart) { dirtyChart = false; chart.update('none'); }
       }
-      setInterval(renderUI, UI_RENDER_MS);
+      setInterval(renderUI, RENDER_MS);
 
       function connectMqtt() {
         if (client) { try { client.end(true); } catch (_) {} }
-        dom.brokerLed.className = 'led amber';
-        dom.brokerText.textContent = 'Broker: Connecting...';
-
-        client = mqtt.connect(BROKER_URL, {
-          clientId: 'web-maglev-' + Math.random().toString(16).slice(2, 8),
-          clean: true, connectTimeout: 8000, reconnectPeriod: 3000
-        });
-        client.on('connect', () => {
-          dom.brokerLed.className = 'led green';
-          dom.brokerText.textContent = 'Broker: Connected';
-          client.subscribe([TOPIC_STATUS, TOPIC_TELEMETRY]);
-        });
-        client.on('close', () => {
-          dom.brokerLed.className = 'led red';
-          dom.brokerText.textContent = 'Broker: Offline';
-        });
-        client.on('message', (topic, buf) => {
-          const text = buf.toString();
-          if (topic === TOPIC_STATUS) {
-            const on = text.trim().toLowerCase() === 'online';
+        dom.brokerLed.className = 'led amber'; dom.brokerText.textContent = 'Broker: ...';
+        client = mqtt.connect(BROKER, { clientId: 'web-maglev-' + Math.random().toString(16).slice(2, 8), clean: true, connectTimeout: 8000, reconnectPeriod: 3000 });
+        client.on('connect', () => { dom.brokerLed.className = 'led green'; dom.brokerText.textContent = 'Broker: Connected'; client.subscribe([T_ST, T_TEL]); });
+        client.on('close',   () => { dom.brokerLed.className = 'led red';   dom.brokerText.textContent = 'Broker: Offline'; });
+        client.on('message', (t, buf) => {
+          const s = buf.toString();
+          if (t === T_ST) {
+            const on = s.trim().toLowerCase() === 'online';
             dom.boardLed.className = on ? 'led green' : 'led red';
             dom.boardText.textContent = on ? 'Board: ONLINE' : 'Board: OFFLINE';
-          } else if (topic === TOPIC_TELEMETRY) {
-            try { ingestTelemetry(JSON.parse(text)); } catch (_) {}
+          } else if (t === T_TEL) {
+            try { ingest(JSON.parse(s)); } catch (_) {}
           }
         });
       }
 
-      function sendCmd(obj) {
-        if (client && client.connected) client.publish(TOPIC_CMD, JSON.stringify(obj));
-      }
-
-      function syncSpUI(v) {
-        const val = Math.max(70, Math.min(900, Number(v) || 130));
-        dom.spSlider.value = String(Math.min(800, val));
+      const send = obj => { if (client && client.connected) client.publish(T_CMD, JSON.stringify(obj)); };
+      function syncSp(v) {
+        const val = Math.max(70, Math.min(900, Number(v) || 180));
+        dom.spSlider.value = String(Math.min(700, val));
         dom.spInput.value  = String(val);
-        const g = strengthToGapMm(val);
-        dom.spLabel.textContent = `${val} (${g !== null ? g.toFixed(1) + ' mm' : '> 30 mm'})`;
+        const g = strToGap(val);
+        dom.spLabel.textContent = `${val} (${g != null ? g.toFixed(1) + ' mm' : '> 30 mm'})`;
       }
 
+      dom.btnNight.onclick   = () => setNightMode(!document.body.classList.contains('night'));
       dom.btnUnitMm.onclick  = () => setUnit('mm');
       dom.btnUnitAdc.onclick = () => setUnit('adc');
-      dom.btnGauge.onclick   = () => { applyModeUI('GAUGE'); sendCmd({ cmd: 'mode', val: 'GAUGE' }); };
-      dom.btnAuto.onclick    = () => { applyModeUI('AUTO');  sendCmd({ cmd: 'mode', val: 'AUTO' }); };
-
-      dom.spSlider.oninput  = () => syncSpUI(dom.spSlider.value);
-      dom.spSlider.onchange = () => sendCmd({ cmd: 'set_sp', val: Number(dom.spSlider.value) });
-      dom.spInput.onchange  = () => syncSpUI(dom.spInput.value);
-      document.getElementById('btnSendSp').onclick = () => { syncSpUI(dom.spInput.value); sendCmd({ cmd: 'set_sp', val: Number(dom.spInput.value) }); };
-      document.querySelectorAll('.sp-p').forEach(b => b.onclick = () => { syncSpUI(b.dataset.v); sendCmd({ cmd: 'set_sp', val: Number(b.dataset.v) }); });
-
-      document.getElementById('btnCompOn').onclick  = () => sendCmd({ cmd: 'comp', val: 0.662 });
-      document.getElementById('btnCompOff').onclick = () => sendCmd({ cmd: 'comp', val: 0.0 });
-      document.getElementById('btnStop').onclick    = () => sendCmd({ cmd: 'stop' });
-      document.getElementById('btnReset').onclick   = () => sendCmd({ cmd: 'reset' });
-      document.getElementById('btnReconnect').onclick = connectMqtt;
-
-      document.getElementById('btnPause').onclick = (e) => { paused = !paused; e.target.textContent = paused ? 'Resume' : 'Pause'; };
-      document.getElementById('btnClear').onclick = () => {
-        labels.length = dataSp.length = dataStr.length = dataSpGap.length = dataGap.length = csvRows.length = 0;
-        dom.csvCount.textContent = '0';
-        chart.update('none');
-      };
-      document.getElementById('btnCsv').onclick = () => {
+      dom.btnGauge.onclick   = () => { setModeUI('GAUGE'); send({ cmd: 'mode', val: 'GAUGE' }); };
+      dom.btnAuto.onclick    = () => { setModeUI('AUTO');  send({ cmd: 'mode', val: 'AUTO' }); };
+      dom.spSlider.oninput   = () => syncSp(dom.spSlider.value);
+      dom.spSlider.onchange  = () => send({ cmd: 'set_sp', val: Number(dom.spSlider.value) });
+      dom.spInput.onchange   = () => syncSp(dom.spInput.value);
+      $('btnSendSp').onclick = () => { syncSp(dom.spInput.value); send({ cmd: 'set_sp', val: Number(dom.spInput.value) }); };
+      document.querySelectorAll('.sp-p').forEach(b => b.onclick = () => { syncSp(b.dataset.v); send({ cmd: 'set_sp', val: Number(b.dataset.v) }); });
+      $('btnCompOn').onclick  = () => send({ cmd: 'comp', val: 0.662 });
+      $('btnCompOff').onclick = () => send({ cmd: 'comp', val: 0.0 });
+      $('btnStop').onclick    = () => send({ cmd: 'stop' });
+      $('btnReset').onclick   = () => send({ cmd: 'reset' });
+      $('btnReconnect').onclick = connectMqtt;
+      $('btnPause').onclick   = e => { paused = !paused; e.target.textContent = paused ? 'Resume' : 'Pause'; };
+      $('btnClear').onclick   = () => { labels.length = dSp.length = dStr.length = dSpGap.length = dGap.length = csvRows.length = 0; dom.csvCount.textContent = '0'; chart.update('none'); };
+      $('btnCsv').onclick     = () => {
         if (!csvRows.length) return;
-        const header = 'timestamp,sp,str,sp_gap_mm,gap_mm,pwm_pct,v_hall,v_in,state,mode,loop_us\n';
-        const blob = new Blob([header + csvRows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `maglev_telemetry_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
+        const blob = new Blob(['timestamp,sp,str,sp_gap_mm,gap_mm,pwm_pct,v_hall,v_in,state,mode,loop_us\n' + csvRows.map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = `maglev_telemetry_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.csv`; a.click(); URL.revokeObjectURL(url);
       };
 
-      syncSpUI(130);
+      try { if (localStorage.getItem('maglev_night') === '1') setNightMode(true); } catch (_) {}
+      syncSp(180);
       connectMqtt();
     })();
   </script>
