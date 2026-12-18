@@ -103,28 +103,56 @@
     .btn-estop { padding: 11px 10px; font-size: 0.88rem; font-weight: 800; }
     .btn-reset { padding: 11px 10px; font-size: 0.84rem; font-weight: 700; }
 
-    /* Suspicious Corner Trigger (0% GPU idle; glitch activates only on hover) */
+    /* Live Log Panel */
+    .log-card { margin-top: 12px; }
+    .log-box {
+      height: 210px; overflow-y: auto; padding: 8px 10px; border-radius: 8px;
+      background: var(--alt); border: 1px solid var(--border);
+      font-size: 0.75rem; line-height: 1.5; word-break: break-word;
+    }
+    .log-row { display: flex; align-items: baseline; gap: 8px; padding: 1px 0; }
+    .log-ts  { color: var(--muted); flex-shrink: 0; }
+    .log-lvl { font-weight: 800; width: 42px; flex-shrink: 0; }
+    .log-msg { color: var(--text); white-space: pre-wrap; }
+    .lvl-INFO { color: #2563eb; } .lvl-CMD { color: #15803d; } .lvl-WARN { color: #b45309; } .lvl-ERR { color: #dc2626; }
+    body.night .lvl-INFO { color: #60a5fa; } body.night .lvl-CMD { color: #4ade80; }
+    body.night .lvl-WARN { color: #fbbf24; } body.night .lvl-ERR { color: #f87171; }
+    .log-empty { color: var(--muted); font-style: italic; }
+
+    /* Suspicious Corner Trigger (lightweight compositor-only opacity pulse/blink) */
     .secret-trigger {
       position: fixed; right: 12px; bottom: 10px; z-index: 40;
       display: inline-flex; align-items: center; gap: 6px;
       padding: 4px 9px; border-radius: 6px; cursor: pointer;
-      background: var(--surface); border: 1px dashed var(--border); color: var(--muted);
+      background: var(--surface); border: 1px dashed rgba(220, 38, 38, 0.5); color: var(--muted);
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em;
-      opacity: 0.36; transition: opacity 0.18s ease, border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+      box-shadow: 0 0 10px rgba(220, 38, 38, 0.26);
+      animation: secretBreath 2.6s ease-in-out infinite;
+      transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
     }
     .secret-dot {
-      width: 6px; height: 6px; border-radius: 50%; background: #dc2626; flex-shrink: 0;
+      width: 6px; height: 6px; border-radius: 50%; background: #ef4444; flex-shrink: 0;
+      box-shadow: 0 0 7px rgba(239, 68, 68, 0.9);
+      animation: secretBlink 2.2s infinite;
     }
     .secret-hover { display: none; }
     .secret-trigger:hover {
       opacity: 1; background: #1a0608; border-style: solid; border-color: #ef4444; color: #fca5a5;
-      box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.65);
       animation: secretGlitch 0.28s steps(2, end) infinite;
     }
     .secret-trigger:hover .secret-idle  { display: none; }
     .secret-trigger:hover .secret-hover { display: inline; text-shadow: 1px 0 #06b6d4, -1px 0 #ef4444; }
-    .secret-trigger:hover .secret-dot   { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+    .secret-trigger:hover .secret-dot   { animation: none; opacity: 1; background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+    @keyframes secretBreath {
+      0%, 100% { opacity: 0.42; }
+      50%      { opacity: 0.88; }
+    }
+    @keyframes secretBlink {
+      0%, 72%, 84%, 100% { opacity: 1; }
+      78%, 90%           { opacity: 0.12; }
+    }
     @keyframes secretGlitch {
       0%   { transform: translate(0, 0); }
       25%  { transform: translate(-1px, 0.5px); }
@@ -277,6 +305,21 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- 4. Live MQTT Event Log -->
+    <section class="card log-card">
+      <div class="head-row">
+        <h2>Live Log <span id="logCount" class="sub mono">(0 / 200)</span></h2>
+        <div class="pills">
+          <button id="btnLogVerbose" class="btn btn-xs" title="แสดงข้อความ Telemetry ทุก 150 ms ใน Log">Verbose: OFF</button>
+          <button id="btnLogPause" class="btn btn-xs">Pause</button>
+          <button id="btnLogCopy" class="btn btn-xs">Copy</button>
+          <button id="btnLogClear" class="btn btn-xs">Clear</button>
+          <button id="btnLogExport" class="btn btn-xs btn-primary">Export .txt</button>
+        </div>
+      </div>
+      <div id="logBox" class="log-box mono" aria-live="polite"><div class="log-empty">Waiting for MQTT events...</div></div>
     </section>
   </div>
 
@@ -467,25 +510,98 @@
       }
       setInterval(renderUI, RENDER_MS);
 
+      const MAX_LOG = 200;
+      const logBox = $('logBox'), logCountEl = $('logCount');
+      const logEntries = [];
+      let logPaused = false, logVerbose = false;
+
+      function fmtTs(d) {
+        const p2 = n => String(n).padStart(2, '0');
+        const p3 = n => String(n).padStart(3, '0');
+        return `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}.${p3(d.getMilliseconds())}`;
+      }
+
+      function addLog(level, msg) {
+        if (logPaused) return;
+        const ts = fmtTs(new Date());
+        const lvl = ['INFO', 'CMD', 'WARN', 'ERR'].includes(level) ? level : 'INFO';
+        const lineText = `[${ts}] [${lvl}] ${msg}`;
+
+        const atBottom = (logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight) <= 18;
+        if (logEntries.length === 0) logBox.textContent = '';
+
+        logEntries.push(lineText);
+        if (logEntries.length > MAX_LOG) {
+          logEntries.shift();
+          if (logBox.firstChild) logBox.removeChild(logBox.firstChild);
+        }
+
+        const row = document.createElement('div');
+        row.className = 'log-row';
+        const sTs = document.createElement('span'); sTs.className = 'log-ts'; sTs.textContent = ts;
+        const sLv = document.createElement('span'); sLv.className = `log-lvl lvl-${lvl}`; sLv.textContent = lvl;
+        const sMs = document.createElement('span'); sMs.className = 'log-msg'; sMs.textContent = msg;
+        row.append(sTs, sLv, sMs);
+        logBox.appendChild(row);
+        logCountEl.textContent = `(${logEntries.length} / ${MAX_LOG})`;
+        if (atBottom) logBox.scrollTop = logBox.scrollHeight;
+      }
+
       function connectMqtt() {
-        if (client) { try { client.end(true); } catch (_) {} }
+        if (client) { try { client.removeAllListeners?.(); client.end(true); } catch (_) {} }
         dom.brokerLed.className = 'led amber'; dom.brokerText.textContent = 'Broker: ...';
+        addLog('INFO', `Connecting to ${BROKER} ...`);
         client = mqtt.connect(BROKER, { clientId: 'web-maglev-' + Math.random().toString(16).slice(2, 8), clean: true, connectTimeout: 8000, reconnectPeriod: 3000 });
-        client.on('connect', () => { dom.brokerLed.className = 'led green'; dom.brokerText.textContent = 'Broker: Connected'; client.subscribe([T_ST, T_TEL]); });
-        client.on('close',   () => { dom.brokerLed.className = 'led red';   dom.brokerText.textContent = 'Broker: Offline'; });
+        client.on('connect', () => {
+          dom.brokerLed.className = 'led green'; dom.brokerText.textContent = 'Broker: Connected';
+          addLog('INFO', `Connected to ${BROKER}`);
+          client.subscribe([T_ST, T_TEL], err => {
+            if (err) addLog('ERR', `Subscribe failed: ${err.message || err}`);
+            else addLog('INFO', `Subscribed: ${T_ST}, ${T_TEL}`);
+          });
+        });
+        client.on('reconnect', () => {
+          dom.brokerLed.className = 'led amber'; dom.brokerText.textContent = 'Broker: Reconnecting...';
+          addLog('WARN', 'Reconnecting to broker...');
+        });
+        client.on('offline', () => {
+          dom.brokerLed.className = 'led red'; dom.brokerText.textContent = 'Broker: Offline';
+          addLog('WARN', 'Broker offline');
+        });
+        client.on('close', () => {
+          dom.brokerLed.className = 'led red'; dom.brokerText.textContent = 'Broker: Offline';
+          addLog('WARN', 'Connection closed');
+        });
+        client.on('error', err => {
+          addLog('ERR', `MQTT error: ${err && err.message ? err.message : String(err)}`);
+        });
         client.on('message', (t, buf) => {
           const s = buf.toString();
           if (t === T_ST) {
             const on = s.trim().toLowerCase() === 'online';
             dom.boardLed.className = on ? 'led green' : 'led red';
             dom.boardText.textContent = on ? 'Board: ONLINE' : 'Board: OFFLINE';
+            addLog(on ? 'INFO' : 'WARN', `[status] ${s.trim() || '(empty)'}`);
           } else if (t === T_TEL) {
-            try { ingest(JSON.parse(s)); } catch (_) {}
+            try {
+              ingest(JSON.parse(s));
+              if (logVerbose) addLog('INFO', `[telemetry] ${s}`);
+            } catch (err) {
+              addLog('ERR', `[telemetry] JSON parse fail: ${err && err.message ? err.message : err} | raw=${s.slice(0, 120)}`);
+            }
           }
         });
       }
 
-      const send = obj => { if (client && client.connected) client.publish(T_CMD, JSON.stringify(obj)); };
+      const send = obj => {
+        const payload = JSON.stringify(obj);
+        if (client && client.connected) {
+          client.publish(T_CMD, payload);
+          addLog('CMD', `[cmd] ${payload}`);
+        } else {
+          addLog('WARN', `[cmd] Not sent (broker offline): ${payload}`);
+        }
+      };
       function syncSp(v) {
         const val = Math.max(70, Math.min(900, Number(v) || 180));
         dom.spSlider.value = String(Math.min(700, val));
@@ -509,6 +625,48 @@
       $('btnStop').onclick    = () => send({ cmd: 'stop' });
       $('btnReset').onclick   = () => send({ cmd: 'reset' });
       $('btnReconnect').onclick = connectMqtt;
+      $('btnLogVerbose').onclick = e => {
+        logVerbose = !logVerbose;
+        e.target.textContent = `Verbose: ${logVerbose ? 'ON' : 'OFF'}`;
+        e.target.classList.toggle('btn-primary', logVerbose);
+      };
+      $('btnLogPause').onclick = e => {
+        logPaused = !logPaused;
+        e.target.textContent = logPaused ? 'Resume' : 'Pause';
+        e.target.classList.toggle('btn-primary', logPaused);
+      };
+      $('btnLogClear').onclick = () => {
+        logEntries.length = 0;
+        logBox.innerHTML = '<div class="log-empty">Log cleared.</div>';
+        logCountEl.textContent = `(0 / ${MAX_LOG})`;
+      };
+      let copyResetTimer = 0;
+      $('btnLogCopy').onclick = async e => {
+        if (!logEntries.length) return;
+        const btn = e.currentTarget;
+        const txt = logEntries.join('\n');
+        let ok = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(txt); ok = true; }
+        } catch (_) {}
+        if (!ok) {
+          const ta = document.createElement('textarea');
+          ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          try { ok = document.execCommand('copy'); } catch (_) {}
+          document.body.removeChild(ta);
+        }
+        btn.textContent = ok ? 'Copied!' : 'Copy failed';
+        clearTimeout(copyResetTimer);
+        copyResetTimer = setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+      };
+      $('btnLogExport').onclick = () => {
+        if (!logEntries.length) return;
+        const blob = new Blob([logEntries.join('\n') + '\n'], { type: 'text/plain;charset=utf-8;' });
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = `maglev_log_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.txt`;
+        a.click(); URL.revokeObjectURL(url);
+      };
       $('btnPause').onclick   = e => { paused = !paused; e.target.textContent = paused ? 'Resume' : 'Pause'; };
       $('btnClear').onclick   = () => { labels.length = dSp.length = dStr.length = dSpGap.length = dGap.length = csvRows.length = 0; dom.csvCount.textContent = '0'; chart.update('none'); };
       $('btnCsv').onclick     = () => {
